@@ -11,6 +11,7 @@ const state = {
   activeChapter: 1,
   chapterCache: new Map(),
   pageCache: new Map(),
+  pageRequests: new Map(),
   footnoteCache: new Map(),
   notes: [],
   currentVerses: [],
@@ -154,13 +155,31 @@ async function fetchChapterVerses(chapterId, signal) {
 
 async function fetchQuranPage(pageNumber, signal) {
   if (state.pageCache.has(pageNumber)) return state.pageCache.get(pageNumber);
-  const data = await fetchJson(apiUrl(`/verses/by_page/${pageNumber}`, {
+  if (state.pageRequests.has(pageNumber)) return state.pageRequests.get(pageNumber);
+
+  const request = fetchJson(apiUrl(`/verses/by_page/${pageNumber}`, {
     fields: "text_uthmani",
     words: "false",
     per_page: 50,
-  }), signal);
-  state.pageCache.set(pageNumber, data.verses);
-  return data.verses;
+  }), signal).then((data) => {
+    state.pageCache.set(pageNumber, data.verses);
+    return data.verses;
+  }).finally(() => {
+    state.pageRequests.delete(pageNumber);
+  });
+
+  state.pageRequests.set(pageNumber, request);
+  return request;
+}
+
+function prefetchAdjacentPages(pageNumber) {
+  const pages = [pageNumber - 1, pageNumber + 1]
+    .filter((page) => page >= 1 && page <= MAX_QURAN_PAGE && !state.pageCache.has(page));
+
+  const schedule = window.requestIdleCallback || ((callback) => window.setTimeout(callback, 80));
+  schedule(() => {
+    pages.forEach((page) => fetchQuranPage(page).catch(() => {}));
+  });
 }
 
 function renderChapterList(query = "") {
@@ -301,10 +320,29 @@ function appendSurahOpening(container, chapterId) {
   container.append(opening);
 }
 
+function fitMushafText(text) {
+  let low = 20;
+  let high = Number.parseFloat(getComputedStyle(text).fontSize);
+  let fitted = low;
+
+  for (let step = 0; step < 7; step += 1) {
+    const candidate = (low + high) / 2;
+    text.style.fontSize = `${candidate}px`;
+    if (text.scrollHeight <= text.clientHeight + 1) {
+      fitted = candidate;
+      low = candidate;
+    } else {
+      high = candidate;
+    }
+  }
+
+  text.style.fontSize = `${fitted}px`;
+}
+
 function renderArabicPage(verses, pageNumber, direction = 0) {
   const page = document.createElement("article");
   page.className = "mushaf-page";
-  if (direction) page.classList.add(direction > 0 ? "enter-from-right" : "enter-from-left");
+  if (direction) page.classList.add(direction > 0 ? "enter-from-left" : "enter-from-right");
   page.dataset.pageNumber = pageNumber;
   page.setAttribute("aria-label", `Страница ${pageNumber}`);
 
@@ -346,12 +384,10 @@ function renderArabicPage(verses, pageNumber, direction = 0) {
   elements.verses.replaceChildren(page);
   elements.verses.setAttribute("aria-busy", "false");
   requestAnimationFrame(() => {
-    let fontSize = Number.parseFloat(getComputedStyle(text).fontSize);
-    while (text.scrollHeight > text.clientHeight + 1 && fontSize > 20) {
-      fontSize -= 0.5;
-      text.style.fontSize = `${fontSize}px`;
-    }
-    page.classList.remove("enter-from-right", "enter-from-left");
+    fitMushafText(text);
+    requestAnimationFrame(() => {
+      page.classList.remove("enter-from-right", "enter-from-left");
+    });
   });
 }
 
@@ -378,6 +414,7 @@ async function showQuranPage(pageNumber, direction = 0) {
     elements.previousPage.disabled = nextPage === 1;
     elements.nextPage.disabled = nextPage === MAX_QURAN_PAGE;
     renderArabicPage(verses, nextPage, direction);
+    prefetchAdjacentPages(nextPage);
     renderChapterList(elements.search.value);
   } catch (error) {
     if (error.name !== "AbortError") {
@@ -861,18 +898,53 @@ elements.verses.addEventListener("click", (event) => {
 elements.verses.addEventListener("touchstart", (event) => {
   if (state.readingMode !== "arabic" || event.touches.length !== 1) return;
   const touch = event.touches[0];
-  swipeStart = { x: touch.clientX, y: touch.clientY };
+  swipeStart = {
+    x: touch.clientX,
+    y: touch.clientY,
+    page: elements.verses.querySelector(".mushaf-page"),
+    horizontal: false,
+  };
+}, { passive: true });
+elements.verses.addEventListener("touchmove", (event) => {
+  if (state.readingMode !== "arabic" || !swipeStart || event.touches.length !== 1) return;
+  const touch = event.touches[0];
+  const deltaX = touch.clientX - swipeStart.x;
+  const deltaY = touch.clientY - swipeStart.y;
+  if (!swipeStart.horizontal && Math.abs(deltaX) > 10 && Math.abs(deltaX) > Math.abs(deltaY) * 1.15) {
+    swipeStart.horizontal = true;
+  }
+  if (!swipeStart.horizontal || !swipeStart.page) return;
+  swipeStart.page.classList.add("is-dragging");
+  swipeStart.page.style.transform = `translate3d(${deltaX * 0.2}px, 0, 0)`;
+  swipeStart.page.style.opacity = String(1 - Math.min(Math.abs(deltaX) / 1200, 0.1));
 }, { passive: true });
 elements.verses.addEventListener("touchend", (event) => {
   if (state.readingMode !== "arabic" || !swipeStart) return;
   const touch = event.changedTouches[0];
   const deltaX = touch.clientX - swipeStart.x;
   const deltaY = touch.clientY - swipeStart.y;
+  const draggedPage = swipeStart.page;
   swipeStart = null;
+
+  if (draggedPage) {
+    draggedPage.classList.remove("is-dragging");
+    draggedPage.style.transform = "";
+    draggedPage.style.opacity = "";
+  }
+
   if (Math.abs(deltaX) < 52 || Math.abs(deltaX) < Math.abs(deltaY) * 1.2) return;
   state.suppressPageTap = true;
-  turnPage(deltaX < 0 ? 1 : -1);
-  window.setTimeout(() => { state.suppressPageTap = false; }, 400);
+  // Quran pages progress from right to left: a rightward swipe opens the next page.
+  turnPage(deltaX > 0 ? 1 : -1);
+  window.setTimeout(() => { state.suppressPageTap = false; }, 320);
+}, { passive: true });
+elements.verses.addEventListener("touchcancel", () => {
+  if (swipeStart?.page) {
+    swipeStart.page.classList.remove("is-dragging");
+    swipeStart.page.style.transform = "";
+    swipeStart.page.style.opacity = "";
+  }
+  swipeStart = null;
 }, { passive: true });
 elements.verses.addEventListener("keydown", (event) => {
   const marker = event.target.closest("sup[foot_note]");
@@ -896,8 +968,8 @@ document.addEventListener("keydown", (event) => {
     closeReaderOptions({ restoreFocus: true });
     if (elements.noteDialog.open) closeNoteDialog();
   }
-  if (state.readingMode === "arabic" && event.key === "ArrowLeft") turnPage(1);
-  if (state.readingMode === "arabic" && event.key === "ArrowRight") turnPage(-1);
+  if (state.readingMode === "arabic" && event.key === "ArrowRight") turnPage(1);
+  if (state.readingMode === "arabic" && event.key === "ArrowLeft") turnPage(-1);
 });
 window.addEventListener("resize", () => {
   if (state.activeFootnoteMarker) positionFootnote(state.activeFootnoteMarker);
