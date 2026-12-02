@@ -1,27 +1,171 @@
 <!doctype html>
 <html lang="ru">
-<head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#0c1713">
-  <title>QuranChe — Коран на чеченском языке</title>
-  <style>
-    :root{color-scheme:dark;--bg:#08100d;--card:#101d18;--text:#f4f1e8;--muted:#a9b5ae;--accent:#c5a96a}
-    *{box-sizing:border-box}
-    body{margin:0;min-height:100svh;display:grid;place-items:center;padding:24px;background:radial-gradient(circle at 50% 20%,#193126 0,var(--bg) 48%);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:var(--text)}
-    main{width:min(100%,520px);padding:48px 28px;border:1px solid rgba(197,169,106,.22);border-radius:28px;background:rgba(16,29,24,.82);text-align:center;box-shadow:0 24px 80px rgba(0,0,0,.35)}
-    .mark{width:72px;height:72px;margin:0 auto 24px;display:grid;place-items:center;border:1px solid rgba(197,169,106,.45);border-radius:22px;color:var(--accent);font-family:Georgia,serif;font-size:34px}
-    h1{margin:0 0 12px;font-family:Georgia,serif;font-size:clamp(38px,10vw,58px);font-weight:500;letter-spacing:-.03em}
-    p{margin:0;color:var(--muted);font-size:17px;line-height:1.55}
-    small{display:block;margin-top:30px;color:var(--accent);letter-spacing:.14em;text-transform:uppercase}
-  </style>
-</head>
-<body>
-  <main>
-    <div class="mark" aria-hidden="true">ق</div>
-    <h1>QuranChe</h1>
-    <p>Коран на чеченском языке.<br>Веб-приложение готовится к публикации.</p>
-    <small>quranche.github.io</small>
-  </main>
-</body>
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="theme-color" content="#000000" />
+    <meta name="description" content="Арабский текст Корана и чеченский перевод Магомеда Магомедова из Quran.com." />
+    <title>Къуръан — чеченский перевод</title>
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body>
+    <div class="app-shell">
+      <header class="topbar">
+        <button class="icon-button menu-button" id="menuButton" type="button" aria-label="Открыть список сур" aria-expanded="false">
+          <span></span><span></span><span></span>
+        </button>
+        <a class="brand" href="#1" aria-label="Перейти к первой суре">
+          <span class="brand-mark" aria-hidden="true">ق</span>
+          <span>
+            <strong>Къуръан</strong>
+            <small>чеченский перевод</small>
+          </span>
+        </a>
+        <div class="topbar-actions">
+          <label class="font-control" title="Размер арабского текста">
+            <span>А</span>
+            <input id="fontSize" type="range" min="30" max="58" value="42" aria-label="Размер арабского текста" />
+            <span class="large-a">А</span>
+          </label>
+          <button class="reader-options-button" id="readerOptionsButton" type="button" aria-label="Режим чтения" aria-haspopup="dialog" aria-expanded="false">
+            <span aria-hidden="true">•••</span>
+          </button>
+        </div>
+      </header>
+
+      <aside class="reader-options-menu" id="readerOptionsMenu" role="dialog" aria-label="Режим чтения" hidden>
+        <div class="reading-mode-switch" role="tablist" aria-label="Выберите вид Корана">
+          <button type="button" role="tab" data-reading-mode="arabic">Арабский</button>
+          <button type="button" role="tab" data-reading-mode="translation">Чеченский перевод</button>
+        </div>
+        <p class="reader-options-hint" id="readerOptionsHint">Арабский текст и чеченский перевод с пояснениями.</p>
+      </aside>
+
+      <nav class="mushaf-pager" id="mushafPager" aria-label="Перелистывание страниц" hidden>
+        <button id="previousPage" type="button" aria-label="Предыдущая страница">‹</button>
+        <span id="mushafPageCounter">1 / 604</span>
+        <button id="nextPage" type="button" aria-label="Следующая страница">›</button>
+      </nav>
+
+      <div class="workspace">
+        <aside class="sidebar" id="sidebar" aria-label="Список сур">
+          <div class="sidebar-header">
+            <div>
+              <p class="eyebrow">114 сур</p>
+              <h1>Суры Корана</h1>
+            </div>
+            <button class="icon-button sidebar-close" id="closeSidebar" type="button" aria-label="Закрыть список сур">×</button>
+          </div>
+          <label class="search-box">
+            <span aria-hidden="true">⌕</span>
+            <input id="surahSearch" type="search" placeholder="Найти суру" autocomplete="off" />
+          </label>
+          <nav class="surah-list" id="surahList" aria-live="polite"></nav>
+        </aside>
+
+        <button class="scrim" id="scrim" type="button" aria-label="Закрыть меню"></button>
+
+        <main class="reader view-panel" id="reader" data-view="reader">
+          <section class="surah-hero" aria-labelledby="surahTitle">
+            <div>
+              <p class="eyebrow" id="surahMeta">Сура 1 · 7 аятов</p>
+              <h2 id="surahTitle">ٱلْفَاتِحَة</h2>
+            </div>
+            <div class="source-seal" title="Источник текста">
+              <span>Источник</span>
+              <strong>Quran.com</strong>
+            </div>
+          </section>
+
+          <div class="basmala" id="basmala" lang="ar" dir="rtl">بِسْمِ ٱللَّهِ ٱلرَّحْمَـٰنِ ٱلرَّحِيمِ</div>
+
+          <section class="verses" id="verses" aria-live="polite" aria-busy="true">
+            <div class="loading-card"><span></span><span></span><span></span></div>
+            <div class="loading-card"><span></span><span></span><span></span></div>
+            <div class="loading-card"><span></span><span></span><span></span></div>
+          </section>
+
+          <div class="reader-status" id="readerStatus" role="status"></div>
+
+          <footer class="reader-footer">
+            <p>Арабский текст и чеченский перевод загружаются без изменения из Quran.com.</p>
+            <p>Перевод: Магомед Магомедов</p>
+          </footer>
+        </main>
+
+        <main class="notes-view view-panel" id="notesView" data-view="notes" hidden>
+          <header class="notes-header">
+            <div>
+              <p class="eyebrow">Сохранённые аяты</p>
+              <h2>Заметки</h2>
+            </div>
+            <span class="notes-count" id="notesCount">0</span>
+          </header>
+          <section class="notes-list" id="notesList" aria-live="polite"></section>
+        </main>
+      </div>
+    </div>
+
+    <nav class="bottom-nav" aria-label="Главное меню">
+      <div class="bottom-nav-dock">
+        <button class="bottom-nav-item active" type="button" data-view-target="reader" aria-current="page">
+          <span class="nav-icon" aria-hidden="true">▤</span>
+          <span>Суры</span>
+        </button>
+        <button class="bottom-nav-item" type="button" data-view-target="notes">
+          <span class="nav-icon" aria-hidden="true">≡</span>
+          <span>Заметки</span>
+          <span class="nav-badge" id="notesBadge" hidden>0</span>
+        </button>
+      </div>
+      <button class="bottom-search" id="bottomSearch" type="button" aria-label="Поиск по сурам">⌕</button>
+    </nav>
+
+    <template id="verseTemplate">
+      <article class="verse-card">
+        <div class="verse-toolbar">
+          <div class="verse-number" aria-hidden="true"></div>
+          <button class="note-action" type="button" aria-label="Добавить заметку к аяту">
+            <span aria-hidden="true">＋</span>
+            <span class="note-action-label">Заметка</span>
+          </button>
+        </div>
+        <p class="arabic-text" lang="ar" dir="rtl"></p>
+        <div class="divider" aria-hidden="true"><span></span></div>
+        <p class="chechen-text" lang="ce"></p>
+        <p class="saved-note-preview" hidden></p>
+      </article>
+    </template>
+
+    <dialog class="note-dialog" id="noteDialog">
+      <form method="dialog" id="noteForm">
+        <div class="note-dialog-head">
+          <div>
+            <p class="eyebrow">Аят <span id="noteVerseKey"></span></p>
+            <h2 id="noteDialogTitle">Новая заметка</h2>
+          </div>
+          <button class="dialog-close" type="button" id="noteDialogClose" aria-label="Закрыть">×</button>
+        </div>
+
+        <fieldset class="color-picker">
+          <legend>Цвет отметки</legend>
+          <label><input type="radio" name="noteColor" value="#ffe85a" checked /><span style="--swatch:#ffe85a"></span></label>
+          <label><input type="radio" name="noteColor" value="#ff8f70" /><span style="--swatch:#ff8f70"></span></label>
+          <label><input type="radio" name="noteColor" value="#6ed8ff" /><span style="--swatch:#6ed8ff"></span></label>
+          <label><input type="radio" name="noteColor" value="#8ee28e" /><span style="--swatch:#8ee28e"></span></label>
+          <label><input type="radio" name="noteColor" value="#c9a7ff" /><span style="--swatch:#c9a7ff"></span></label>
+        </fieldset>
+
+        <label class="note-text-label" for="noteText">Текст заметки</label>
+        <textarea id="noteText" rows="5" maxlength="1000" placeholder="Напишите, что хотите запомнить об этом аяте…"></textarea>
+
+        <div class="note-dialog-actions">
+          <button class="delete-note" id="deleteNote" type="button" hidden>Удалить</button>
+          <button class="save-note" type="submit">Сохранить</button>
+        </div>
+      </form>
+    </dialog>
+
+    <script src="./app.js" defer></script>
+  </body>
 </html>
