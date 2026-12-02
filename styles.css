@@ -322,11 +322,15 @@ body.notes-mode .sidebar { display: none; }
   padding: max(86px, env(safe-area-inset-top)) clamp(24px, 7vw, 84px) max(34px, env(safe-area-inset-bottom));
   overflow: hidden;
   background: #000000;
-  transition: opacity .22s ease, transform .22s ease;
+  backface-visibility: hidden;
+  transform: translate3d(0, 0, 0);
+  transition: opacity .28s ease, transform .28s cubic-bezier(.22,.72,.24,1);
+  will-change: transform, opacity;
 }
 
-.mushaf-page.enter-from-right { opacity: 0; transform: translateX(7%); }
-.mushaf-page.enter-from-left { opacity: 0; transform: translateX(-7%); }
+.mushaf-page.is-dragging { transition: none; }
+.mushaf-page.enter-from-right { opacity: 0; transform: translate3d(9%, 0, 0); }
+.mushaf-page.enter-from-left { opacity: 0; transform: translate3d(-9%, 0, 0); }
 
 .mushaf-page-header {
   display: flex;
@@ -447,7 +451,7 @@ body.arabic-reading-mode .basmala,
 body.arabic-reading-mode .reader-status,
 body.arabic-reading-mode .reader-footer { display: none; }
 body.arabic-reading-mode .reader { width: 100%; margin: 0; padding: 0; }
-body.arabic-reading-mode .verses { display: block; height: 100dvh; touch-action: pan-y; user-select: none; }
+body.arabic-reading-mode .verses { display: block; height: 100dvh; direction: rtl; touch-action: pan-y; user-select: none; }
 body.arabic-reading-mode .topbar {
   position: fixed;
   z-index: 72;
@@ -462,9 +466,15 @@ body.arabic-reading-mode .topbar {
 body.arabic-reading-mode .topbar > * { opacity: 0; pointer-events: none; transition: opacity .2s ease; }
 body.arabic-reading-mode .topbar-actions { opacity: 1; pointer-events: none; }
 body.arabic-reading-mode .font-control { display: none; }
-body.arabic-reading-mode .reader-options-button { opacity: 1; pointer-events: auto; background: rgba(18,18,18,.82); }
+body.arabic-reading-mode .reader-options-button {
+  opacity: 0;
+  pointer-events: none;
+  background: rgba(18,18,18,.82);
+  transition: opacity .2s ease, background .2s ease;
+}
 body.arabic-reading-mode .bottom-nav { opacity: 0; transform: translate(-50%, 18px); pointer-events: none; transition: opacity .2s ease, transform .2s ease; }
-body.arabic-reading-mode.mushaf-chrome-visible .topbar .brand { opacity: 1; pointer-events: auto; }
+body.arabic-reading-mode.mushaf-chrome-visible .topbar .brand,
+body.arabic-reading-mode.mushaf-chrome-visible .reader-options-button { opacity: 1; pointer-events: auto; }
 body.arabic-reading-mode.mushaf-chrome-visible .bottom-nav { opacity: 1; transform: translate(-50%, 0); pointer-events: auto; }
 
 .verse-card {
