@@ -129,28 +129,87 @@ async function loadChapters() {
   renderChapterList();
 }
 
-async function fetchChapterVerses(chapterId, signal) {
-  if (state.chapterCache.has(chapterId)) return state.chapterCache.get(chapterId);
-
+async function fetchChapterPages(chapterId, signal, includeTranslations) {
   const collected = [];
   let page = 1;
+  let expectedCount = null;
 
   while (page) {
-    const data = await fetchJson(apiUrl(`/verses/by_chapter/${chapterId}`, {
+    const params = {
       language: "ce",
-      translations: CHECHEN_TRANSLATION_ID,
       fields: "text_uthmani",
       words: "false",
       per_page: 50,
       page,
-    }), signal);
+    };
+    if (includeTranslations) params.translations = CHECHEN_TRANSLATION_ID;
 
-    collected.push(...data.verses);
+    const data = await fetchJson(apiUrl(`/verses/by_chapter/${chapterId}`, params), signal);
+    const verses = Array.isArray(data.verses) ? data.verses : [];
+    expectedCount ??= data.pagination?.total_records ?? null;
+
+    if (!verses.length && expectedCount > 0) {
+      return { verses: collected, complete: false };
+    }
+
+    collected.push(...verses);
     page = data.pagination?.next_page ?? null;
   }
 
-  state.chapterCache.set(chapterId, collected);
-  return collected;
+  return {
+    verses: collected,
+    complete: expectedCount === null || collected.length === expectedCount,
+  };
+}
+
+async function fetchChapterTranslations(chapterId, signal) {
+  const translations = new Map();
+  let page = 1;
+
+  while (page) {
+    const data = await fetchJson(apiUrl(`/quran/translations/${CHECHEN_TRANSLATION_ID}`, {
+      chapter_number: chapterId,
+      per_page: 50,
+      page,
+    }), signal);
+
+    (data.translations || []).forEach((translation) => {
+      if (translation.verse_key) translations.set(translation.verse_key, translation);
+    });
+    page = data.pagination?.next_page ?? null;
+  }
+
+  return translations;
+}
+
+async function fetchChapterVerses(chapterId, signal) {
+  if (state.chapterCache.has(chapterId)) return state.chapterCache.get(chapterId);
+
+  const combined = await fetchChapterPages(chapterId, signal, true);
+  if (combined.complete && combined.verses.length) {
+    state.chapterCache.set(chapterId, combined.verses);
+    return combined.verses;
+  }
+
+  const arabic = await fetchChapterPages(chapterId, signal, false);
+  if (!arabic.complete || !arabic.verses.length) {
+    throw new Error(`Incomplete Quran chapter ${chapterId}`);
+  }
+
+  let translations = new Map();
+  try {
+    translations = await fetchChapterTranslations(chapterId, signal);
+  } catch (error) {
+    if (error.name === "AbortError") throw error;
+  }
+
+  const verses = arabic.verses.map((verse) => {
+    const translation = translations.get(verse.verse_key);
+    return translation ? { ...verse, translations: [translation] } : verse;
+  });
+
+  state.chapterCache.set(chapterId, verses);
+  return verses;
 }
 
 async function fetchQuranPage(pageNumber, signal) {
