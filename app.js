@@ -114,6 +114,10 @@ function apiUrl(path, params = {}) {
   return url;
 }
 
+function localDataUrl(path) {
+  return new URL(path, window.location.href);
+}
+
 async function fetchJson(url, signal) {
   const response = await fetch(url, {
     signal,
@@ -124,8 +128,12 @@ async function fetchJson(url, signal) {
 }
 
 async function loadChapters() {
-  const data = await fetchJson(apiUrl("/chapters", { language: "ce" }));
-  state.chapters = data.chapters;
+  try {
+    state.chapters = await fetchJson(localDataUrl("./data/chapters.json"));
+  } catch {
+    const data = await fetchJson(apiUrl("/chapters", { language: "ce" }));
+    state.chapters = data.chapters;
+  }
   renderChapterList();
 }
 
@@ -185,6 +193,16 @@ async function fetchChapterTranslations(chapterId, signal) {
 async function fetchChapterVerses(chapterId, signal) {
   if (state.chapterCache.has(chapterId)) return state.chapterCache.get(chapterId);
 
+  try {
+    const localVerses = await fetchJson(localDataUrl(`./data/chapters/${chapterId}.json`), signal);
+    if (Array.isArray(localVerses) && localVerses.length) {
+      state.chapterCache.set(chapterId, localVerses);
+      return localVerses;
+    }
+  } catch (error) {
+    if (error.name === "AbortError") throw error;
+  }
+
   const combined = await fetchChapterPages(chapterId, signal, true);
   if (combined.complete && combined.verses.length) {
     state.chapterCache.set(chapterId, combined.verses);
@@ -216,16 +234,22 @@ async function fetchQuranPage(pageNumber, signal) {
   if (state.pageCache.has(pageNumber)) return state.pageCache.get(pageNumber);
   if (state.pageRequests.has(pageNumber)) return state.pageRequests.get(pageNumber);
 
-  const request = fetchJson(apiUrl(`/verses/by_page/${pageNumber}`, {
-    fields: "text_uthmani",
-    words: "false",
-    per_page: 50,
-  }), signal).then((data) => {
-    state.pageCache.set(pageNumber, data.verses);
-    return data.verses;
-  }).finally(() => {
-    state.pageRequests.delete(pageNumber);
-  });
+  const request = fetchJson(localDataUrl(`./data/pages/${pageNumber}.json`), signal)
+    .catch((error) => {
+      if (error.name === "AbortError") throw error;
+      return fetchJson(apiUrl(`/verses/by_page/${pageNumber}`, {
+        fields: "text_uthmani",
+        words: "false",
+        per_page: 50,
+      }), signal).then((data) => data.verses);
+    })
+    .then((verses) => {
+      state.pageCache.set(pageNumber, verses);
+      return verses;
+    })
+    .finally(() => {
+      state.pageRequests.delete(pageNumber);
+    });
 
   state.pageRequests.set(pageNumber, request);
   return request;
@@ -813,6 +837,15 @@ function closeFootnote({ restoreFocus = false } = {}) {
 
 async function fetchFootnote(id) {
   if (state.footnoteCache.has(id)) return state.footnoteCache.get(id);
+
+  try {
+    const localFootnote = await fetchJson(localDataUrl(`./data/footnotes/${id}.json`));
+    if (localFootnote?.text) {
+      state.footnoteCache.set(id, localFootnote.text);
+      return localFootnote.text;
+    }
+  } catch {}
+
   const data = await fetchJson(apiUrl(`/foot_notes/${id}`));
   const footnote = data.foot_note ?? data.footNote ?? data.footnote;
   if (!footnote?.text) throw new Error("Footnote is unavailable");
