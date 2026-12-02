@@ -68,9 +68,12 @@ for (const chapter of chapters) {
     throw new Error(`Chapter ${chapter.id}: expected ${chapter.verses_count} verses, received ${arabic.length}`);
   }
 
-  const translationMap = new Map(translations.map((item) => [item.verse_key, item]));
-  const verses = arabic.map((verse) => {
-    const translation = translationMap.get(verse.verse_key);
+  if (translations.length !== chapter.verses_count) {
+    throw new Error(`Chapter ${chapter.id}: expected ${chapter.verses_count} translations, received ${translations.length}`);
+  }
+
+  const verses = arabic.map((verse, index) => {
+    const translation = translations[index];
     if (translation?.text) {
       for (const match of translation.text.matchAll(/foot_note=["']?(\d+)/g)) {
         footnoteIds.add(match[1]);
