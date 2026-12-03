@@ -1,0 +1,14 @@
+name: Dotted circle diagnosis
+on:
+  push:
+    branches: ['audit/dotted-circle']
+permissions:
+  contents: read
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - run: pip install fonttools brotli uharfbuzz
+      - run: python tools/diagnose_dotted_circle.py
