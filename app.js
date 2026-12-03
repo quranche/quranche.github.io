@@ -1,5 +1,5 @@
 const CHECHEN_TRANSLATION_ID = 106;
-const CURRENT_APP_VERSION = "2026.12.03.5";
+const CURRENT_APP_VERSION = "2026.12.03.6";
 const LAST_SEEN_VERSION_KEY = "quran-chechen-last-seen-version";
 const BASMALA = "بِسْمِ ٱللَّهِ ٱلرَّحْمَـٰنِ ٱلرَّحِيمِ";
 const NOTES_STORAGE_KEY = "quran-chechen-notes-v1";
@@ -1054,13 +1054,18 @@ function chapterFromHash() {
 }
 
 function openMenu() {
+  if (state.readingMode === "arabic" && state.activeView === "reader") {
+    setMushafChrome(true, { autoHide: false });
+  }
   document.body.classList.add("menu-open");
   elements.menuButton.setAttribute("aria-expanded", "true");
 }
 
 function closeMenu() {
+  const wasOpen = document.body.classList.contains("menu-open");
   document.body.classList.remove("menu-open");
   elements.menuButton.setAttribute("aria-expanded", "false");
+  if (wasOpen && state.readingMode === "arabic" && state.activeView === "reader") setMushafChrome(true);
 }
 
 elements.search.addEventListener("input", (event) => renderChapterList(event.target.value));
@@ -1085,7 +1090,7 @@ elements.navItems.forEach((button) => {
 });
 elements.bottomSearch.addEventListener("click", () => {
   setActiveView("reader");
-  if (window.matchMedia("(max-width: 900px)").matches) openMenu();
+  if (state.readingMode === "arabic" || window.matchMedia("(max-width: 900px)").matches) openMenu();
   requestAnimationFrame(() => elements.search.focus());
 });
 elements.noteDialogClose.addEventListener("click", closeNoteDialog);
@@ -1195,6 +1200,7 @@ document.addEventListener("pointerdown", (event) => {
 });
 document.addEventListener("keydown", (event) => {
   if (event.key === "Escape") {
+    closeMenu();
     closeFootnote({ restoreFocus: true });
     closeReaderOptions({ restoreFocus: true });
     if (elements.noteDialog.open) closeNoteDialog();
