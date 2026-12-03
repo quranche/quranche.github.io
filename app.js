@@ -1,5 +1,5 @@
 const CHECHEN_TRANSLATION_ID = 106;
-const CURRENT_APP_VERSION = "2026.12.03.6";
+const CURRENT_APP_VERSION = "2026.12.03.7";
 const LAST_SEEN_VERSION_KEY = "quran-chechen-last-seen-version";
 const BASMALA = "بِسْمِ ٱللَّهِ ٱلرَّحْمَـٰنِ ٱلرَّحِيمِ";
 const NOTES_STORAGE_KEY = "quran-chechen-notes-v1";
@@ -456,26 +456,40 @@ function appendSurahOpening(container, chapterId) {
 }
 
 function fitMushafText(text) {
-  if (window.matchMedia("(orientation: landscape)").matches) {
-    text.style.fontSize = "";
-    return;
-  }
-  let low = 20;
-  let high = Number.parseFloat(getComputedStyle(text).fontSize);
-  let fitted = low;
+  // Always start from the stylesheet size, including after rotation.
+  text.style.fontSize = "";
+  if (window.matchMedia("(orientation: landscape)").matches) return;
+  const maximum = Number.parseFloat(getComputedStyle(text).fontSize);
+  if (!Number.isFinite(maximum) || text.clientHeight === 0) return;
+  const fits = () => text.scrollHeight <= text.clientHeight + 1
+    && text.scrollWidth <= text.clientWidth + 1;
+  if (fits()) return;
 
-  for (let step = 0; step < 7; step += 1) {
+  let low = Math.min(20, maximum);
+  let high = maximum;
+  let fitted = low;
+  for (let step = 0; step < 9; step += 1) {
     const candidate = (low + high) / 2;
     text.style.fontSize = `${candidate}px`;
-    if (text.scrollHeight <= text.clientHeight + 1) {
+    if (fits()) {
       fitted = candidate;
       low = candidate;
     } else {
       high = candidate;
     }
   }
-
+  // If the minimum does not fit, CSS allows scrolling within this same page.
   text.style.fontSize = `${fitted}px`;
+}
+
+function splitMushafVerseEnd(source) {
+  // Split for layout only. Never normalize, trim or replace Quran characters.
+  // Include any standalone trailing signs together with the last Arabic word.
+  const tokens = [...source.matchAll(/\S+/gu)];
+  let last = tokens.length - 1;
+  while (last > 0 && !/[\u0621-\u064A\u0671-\u06D3]/u.test(tokens[last][0])) last -= 1;
+  const offset = last < 0 ? 0 : tokens[last].index;
+  return [source.slice(0, offset), source.slice(offset)];
 }
 
 function renderArabicPage(verses, pageNumber, direction = 0) {
@@ -506,14 +520,19 @@ function renderArabicPage(verses, pageNumber, direction = 0) {
     const ayah = document.createElement("span");
     ayah.className = "mushaf-ayah";
     ayah.dataset.verseKey = verse.verse_key;
-    // The Quran string is inserted verbatim as plain text from Quran.com.
-    ayah.textContent = verse.text_uthmani;
+    // Preserve the exact source string; wrap its last word and marker together.
+    const [prefix, ending] = splitMushafVerseEnd(verse.text_uthmani);
+    const tail = document.createElement("span");
+    tail.className = "mushaf-ayah-end";
+    tail.append(document.createTextNode(ending));
 
     const marker = document.createElement("span");
     marker.className = "mushaf-ayah-marker";
     marker.setAttribute("aria-label", `Аят ${verse.verse_number}`);
     marker.textContent = toArabicIndic(verse.verse_number);
-    text.append(ayah, document.createTextNode(" "), marker, document.createTextNode(" "));
+    tail.append(marker);
+    ayah.append(document.createTextNode(prefix), tail);
+    text.append(ayah, document.createTextNode(" "));
   });
 
   const footer = document.createElement("footer");
@@ -524,6 +543,11 @@ function renderArabicPage(verses, pageNumber, direction = 0) {
   elements.verses.setAttribute("aria-busy", "false");
   requestAnimationFrame(() => {
     fitMushafText(text);
+    if (document.fonts && document.fonts.status !== "loaded") {
+      document.fonts.ready.then(() => {
+        if (text.isConnected) fitMushafText(text);
+      });
+    }
     requestAnimationFrame(() => {
       page.classList.remove("enter-from-right", "enter-from-left");
     });

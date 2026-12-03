@@ -1221,3 +1221,73 @@ body.arabic-reading-mode:not(.library-mode).menu-open .scrim {
   visibility: visible;
   pointer-events: auto;
 }
+
+
+/* Full-page reader presentation only. Page contents and data are unchanged. */
+.mushaf-page {
+  padding-inline: clamp(22px, 6vw, 72px);
+  gap: clamp(12px, 2.2vh, 24px);
+}
+.mushaf-page-header {
+  direction: ltr;
+  width: 100%;
+  max-width: 860px;
+  justify-self: center;
+  font-size: clamp(14px, 3.8vw, 21px);
+}
+.mushaf-page-header span:last-child {
+  text-align: right;
+  unicode-bidi: isolate;
+}
+.mushaf-page-text {
+  min-height: 0;
+  max-width: 860px;
+  justify-self: center;
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+  padding-block: .12em;
+  font-size: clamp(26px, 7vw, 40px);
+  line-height: 1.72;
+  direction: rtl;
+  text-align: justify;
+  text-align-last: center;
+  word-break: normal;
+  overflow-wrap: normal;
+}
+.mushaf-page-text::-webkit-scrollbar { display: none; }
+.mushaf-ayah-end {
+  display: inline-block;
+  direction: rtl;
+  unicode-bidi: isolate;
+  white-space: pre;
+}
+.mushaf-ayah-marker {
+  display: inline-grid;
+  direction: ltr;
+  unicode-bidi: isolate;
+  box-sizing: border-box;
+  min-width: 2.1em;
+  height: 2.1em;
+  padding-inline: .16em;
+  margin-inline-start: .34em;
+  margin-inline-end: .12em;
+  border: 1px solid #d9b66f;
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 1px #000, inset 0 0 0 2px #8e7547;
+  background: #000;
+  color: #e8c986;
+  font-family: -apple-system, "Segoe UI", Arial, sans-serif;
+  font-size: .48em;
+  font-weight: 600;
+  line-height: 1;
+  vertical-align: .08em;
+}
+.mushaf-ayah-marker::before,
+.mushaf-ayah-marker::after { content: none; }
+@media (orientation: landscape) {
+  body.arabic-reading-mode:not(.library-mode) .mushaf-page-text {
+    overflow: visible;
+    font-size: clamp(24px, 3.5vw, 36px);
+  }
+}
