@@ -1,5 +1,5 @@
 const CHECHEN_TRANSLATION_ID = 106;
-const CURRENT_APP_VERSION = "2026.12.03.13";
+const CURRENT_APP_VERSION = "2026.12.03.14";
 const LAST_SEEN_VERSION_KEY = "quran-chechen-last-seen-version";
 const BASMALA = "بِسْمِ ٱللَّهِ ٱلرَّحْمَـٰنِ ٱلرَّحِيمِ";
 const NOTES_STORAGE_KEY = "quran-chechen-notes-v1";
@@ -71,10 +71,7 @@ const elements = {
   noteVerseKey: document.querySelector("#noteVerseKey"),
   noteText: document.querySelector("#noteText"),
   deleteNote: document.querySelector("#deleteNote"),
-  readerOptionsButton: document.querySelector("#readerOptionsButton"),
   pageBookmarkButton: document.querySelector("#pageBookmarkButton"),
-  readerOptionsMenu: document.querySelector("#readerOptionsMenu"),
-  readerOptionsHint: document.querySelector("#readerOptionsHint"),
   readingModeButtons: document.querySelectorAll("[data-reading-mode]"),
   mushafPager: document.querySelector("#mushafPager"),
   mushafPageCounter: document.querySelector("#mushafPageCounter"),
@@ -686,21 +683,16 @@ function updateReadingModeControls() {
   elements.readingModeButtons.forEach((button) => {
     const active = button.dataset.readingMode === state.readingMode;
     button.classList.toggle("active", active);
-    button.setAttribute("aria-selected", String(active));
-    button.tabIndex = active ? 0 : -1;
+    button.setAttribute("aria-pressed", String(active));
   });
-  elements.readerOptionsHint.textContent = arabicMode
-    ? "Одна статичная страница. Листайте свайпом влево или вправо."
-    : "Арабский текст и чеченский перевод с пояснениями."
 }
 
 function setReadingMode(mode) {
-  if (mode !== "arabic" && mode !== "translation") return;
+  if ((mode !== "arabic" && mode !== "translation") || mode === state.readingMode) return;
   clearMushafSelection();
   state.readingMode = mode;
   localStorage.setItem(READING_MODE_STORAGE_KEY, mode);
   updateReadingModeControls();
-  closeReaderOptions();
   if (mode === "arabic") {
     const chapterPage = state.activePageChapterId === state.activeChapter
       ? state.activePage
@@ -713,34 +705,11 @@ function setReadingMode(mode) {
   }
 }
 
-function openReaderOptions() {
-  if (state.activeView !== "reader") return;
-  elements.readerOptionsMenu.hidden = false;
-  elements.readerOptionsButton.setAttribute("aria-expanded", "true");
-  requestAnimationFrame(() => elements.readerOptionsMenu.classList.add("is-open"));
-}
-
-function closeReaderOptions({ restoreFocus = false } = {}) {
-  if (elements.readerOptionsMenu.hidden) return;
-  elements.readerOptionsMenu.classList.remove("is-open");
-  elements.readerOptionsButton.setAttribute("aria-expanded", "false");
-  window.setTimeout(() => {
-    elements.readerOptionsMenu.hidden = true;
-    if (restoreFocus) elements.readerOptionsButton.focus();
-  }, 180);
-}
-
-function toggleReaderOptions() {
-  if (elements.readerOptionsMenu.hidden) openReaderOptions();
-  else closeReaderOptions({ restoreFocus: true });
-}
-
 function setActiveView(view) {
   clearMushafSelection();
   state.activeView = view;
   updateReaderViewport();
   closeFootnote();
-  closeReaderOptions();
   const libraryView = view === "notes" || view === "bookmarks";
   document.body.classList.toggle("notes-mode", view === "notes");
   document.body.classList.toggle("bookmarks-mode", view === "bookmarks");
@@ -1267,7 +1236,6 @@ elements.search.addEventListener("input", (event) => renderChapterList(event.tar
 elements.fontSize.addEventListener("input", (event) => {
   document.documentElement.style.setProperty("--arabic-size", `${event.target.value}px`);
 });
-elements.readerOptionsButton.addEventListener("click", toggleReaderOptions);
 elements.pageBookmarkButton.addEventListener("click", toggleCurrentPageBookmark);
 elements.readingModeButtons.forEach((button) => {
   button.addEventListener("click", () => setReadingMode(button.dataset.readingMode));
@@ -1449,9 +1417,6 @@ elements.verses.addEventListener("keydown", (event) => {
 });
 footnoteClose.addEventListener("click", () => closeFootnote({ restoreFocus: true }));
 document.addEventListener("pointerdown", (event) => {
-  if (!elements.readerOptionsMenu.hidden && !elements.readerOptionsMenu.contains(event.target) && !elements.readerOptionsButton.contains(event.target)) {
-    closeReaderOptions();
-  }
   if (!footnotePopover.hidden && !footnotePopover.contains(event.target) && !event.target.closest("sup[foot_note]")) {
     closeFootnote();
   }
@@ -1460,7 +1425,6 @@ document.addEventListener("keydown", (event) => {
   if (event.key === "Escape") {
     closeMenu();
     closeFootnote({ restoreFocus: true });
-    closeReaderOptions({ restoreFocus: true });
     if (elements.noteDialog.open) closeNoteDialog();
     if (elements.russianDialog.open) closeRussianTranslation();
   }

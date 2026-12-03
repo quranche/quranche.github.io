@@ -1622,3 +1622,92 @@ body.arabic-reading-mode.library-mode .bottom-nav {
   font-size: 15px;
 }
 .mushaf-translation-dialog .chechen-text { line-height: 1.65; }
+
+
+/* Compact, centrally aligned reading mode control. */
+.topbar {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  column-gap: 8px;
+  align-items: center;
+}
+.topbar > .menu-button { grid-column: 1; grid-row: 1; justify-self: start; }
+.topbar > .reading-mode-switch {
+  grid-column: 2;
+  grid-row: 1;
+  justify-self: center;
+  display: grid;
+  grid-template-columns: auto auto;
+  gap: 2px;
+  padding: 3px;
+  border: .5px solid var(--reader-gold, #d9b66f);
+  border-radius: 12px;
+  background: #101010;
+}
+.topbar > .reading-mode-switch button {
+  min-height: 34px;
+  padding: 0 11px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: #bcbcbc;
+  font-size: 13px;
+  font-weight: 650;
+  white-space: nowrap;
+  box-shadow: none;
+}
+.topbar > .reading-mode-switch button.active {
+  background: rgba(217,182,111,.15);
+  color: var(--reader-gold-text, #e8c986);
+  box-shadow: inset 0 0 0 .5px var(--reader-gold, #d9b66f);
+}
+.topbar > .reading-mode-switch button:focus-visible {
+  outline: 1px solid var(--reader-gold, #d9b66f);
+  outline-offset: -2px;
+}
+.topbar > .topbar-actions {
+  grid-column: 3;
+  grid-row: 1;
+  justify-self: end;
+  margin-left: 0;
+  min-width: 0;
+}
+.topbar .reader-page-actions { padding: 0; border: 0; background: transparent; }
+.topbar .page-bookmark-button[hidden] { display: none; }
+body.arabic-reading-mode.mushaf-chrome-visible:not(.library-mode) .topbar > .reading-mode-switch {
+  opacity: 1;
+  pointer-events: auto;
+}
+body.arabic-reading-mode:not(.library-mode) .topbar .reader-page-actions {
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+body.arabic-reading-mode:not(.library-mode) .topbar .page-bookmark-button {
+  border: .5px solid var(--reader-gold, #d9b66f);
+  background: #101010;
+  color: var(--reader-gold-text, #e8c986);
+  border-radius: 12px;
+}
+body.arabic-reading-mode:not(.library-mode) .topbar .page-bookmark-button[aria-pressed="true"] {
+  background: rgba(217,182,111,.16);
+}
+body.library-mode .topbar > .reading-mode-switch { visibility: hidden; pointer-events: none; }
+@media (max-width: 520px) {
+  .topbar, body.arabic-reading-mode .topbar {
+    grid-template-columns: 40px minmax(0, 1fr) 40px;
+    column-gap: 6px;
+    padding-inline: 12px;
+  }
+  .topbar > .reading-mode-switch { max-width: 100%; }
+  .topbar > .reading-mode-switch button {
+    min-height: 32px;
+    padding-inline: clamp(4px, 1.5vw, 9px);
+    font-size: clamp(10px, 3.1vw, 12px);
+  }
+  .topbar > .menu-button,
+  body.arabic-reading-mode:not(.library-mode) .topbar .page-bookmark-button {
+    width: 40px;
+    height: 40px;
+  }
+}

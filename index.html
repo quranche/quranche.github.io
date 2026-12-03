@@ -7,7 +7,7 @@
     <meta name="description" content="Арабский текст Корана и чеченский перевод Магомеда Магомедова из Quran.com." />
     <title>Коран — чеченский перевод</title>
     <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
-    <link rel="stylesheet" href="./styles.css?v=20261203-13" />
+    <link rel="stylesheet" href="./styles.css?v=20261203-14" />
   </head>
   <body>
     <div class="app-shell">
@@ -15,6 +15,10 @@
         <button class="icon-button menu-button" id="menuButton" type="button" aria-label="Открыть список сур" aria-expanded="false">
           <span></span><span></span><span></span>
         </button>
+        <div class="reading-mode-switch" role="group" aria-label="Режим чтения">
+          <button type="button" data-reading-mode="arabic" aria-pressed="false">Арабский</button>
+          <button type="button" data-reading-mode="translation" aria-pressed="false">Чеченский перевод</button>
+        </div>
         <div class="topbar-actions">
           <label class="font-control" title="Размер арабского текста">
             <span>А</span>
@@ -25,20 +29,9 @@
             <button class="page-bookmark-button" id="pageBookmarkButton" type="button" aria-label="Добавить страницу в закладки" aria-pressed="false" hidden>
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.5 4.5a2 2 0 0 1 2-2h7a2 2 0 0 1 2 2v17l-5.5-4-5.5 4z" /></svg>
             </button>
-            <button class="reader-options-button" id="readerOptionsButton" type="button" aria-label="Режим чтения" aria-haspopup="dialog" aria-expanded="false">
-              <span aria-hidden="true">•••</span>
-            </button>
           </div>
         </div>
       </header>
-
-      <aside class="reader-options-menu" id="readerOptionsMenu" role="dialog" aria-label="Режим чтения" hidden>
-        <div class="reading-mode-switch" role="tablist" aria-label="Выберите вид Корана">
-          <button type="button" role="tab" data-reading-mode="arabic">Арабский</button>
-          <button type="button" role="tab" data-reading-mode="translation">Чеченский перевод</button>
-        </div>
-        <p class="reader-options-hint" id="readerOptionsHint">Арабский текст и чеченский перевод с пояснениями.</p>
-      </aside>
 
       <nav class="mushaf-pager" id="mushafPager" dir="rtl" aria-label="Перелистывание страниц" hidden>
         <button id="previousPage" type="button" aria-label="Предыдущая страница">›</button>
@@ -227,6 +220,6 @@
       </form>
     </dialog>
 
-    <script src="./app.js?v=20261203-13" defer></script>
+    <script src="./app.js?v=20261203-14" defer></script>
   </body>
 </html>
