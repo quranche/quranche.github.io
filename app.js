@@ -1,5 +1,5 @@
 const CHECHEN_TRANSLATION_ID = 106;
-const CURRENT_APP_VERSION = "2026.12.03.9";
+const CURRENT_APP_VERSION = "2026.12.03.10";
 const LAST_SEEN_VERSION_KEY = "quran-chechen-last-seen-version";
 const BASMALA = "بِسْمِ ٱللَّهِ ٱلرَّحْمَـٰنِ ٱلرَّحِيمِ";
 const NOTES_STORAGE_KEY = "quran-chechen-notes-v1";
@@ -86,6 +86,8 @@ let pendingAppVersion = CURRENT_APP_VERSION;
 
 let mushafChromeTimer;
 let swipeStart = null;
+let resizeFitTimer;
+let pageTapTimer;
 
 const footnotePopover = document.createElement("aside");
 footnotePopover.className = "footnote-popover";
@@ -244,13 +246,29 @@ async function fetchQuranPage(pageNumber, signal) {
   if (state.pageCache.has(pageNumber)) return state.pageCache.get(pageNumber);
   if (state.pageRequests.has(pageNumber)) return state.pageRequests.get(pageNumber);
 
-  const request = fetchJson(localDataUrl(`./data/pages/${pageNumber}.json`), signal)
+  // Bound slow or stalled page requests, including prefetch requests.
+  const controller = new AbortController();
+  const abort = () => controller.abort();
+  let timedOut = false;
+  if (signal?.aborted) abort();
+  else signal?.addEventListener("abort", abort, { once: true });
+  const timeout = window.setTimeout(() => {
+    timedOut = true;
+    abort();
+  }, 12000);
+  const request = fetchJson(localDataUrl(`./data/pages/${pageNumber}.json`), controller.signal)
     .then((verses) => {
       if (!Array.isArray(verses) || !verses.length) throw new Error(`Incomplete local Quran page ${pageNumber}`);
       state.pageCache.set(pageNumber, verses);
       return verses;
     })
+    .catch((error) => {
+      if (timedOut) throw new Error("Page request timed out");
+      throw error;
+    })
     .finally(() => {
+      window.clearTimeout(timeout);
+      signal?.removeEventListener("abort", abort);
       state.pageRequests.delete(pageNumber);
     });
 
@@ -495,7 +513,7 @@ function splitMushafVerseEnd(source) {
 function renderArabicPage(verses, pageNumber, direction = 0) {
   const page = document.createElement("article");
   page.className = "mushaf-page";
-  if (direction) page.classList.add(direction > 0 ? "enter-from-left" : "enter-from-right");
+  // Animate only the incoming, fully laid-out page, never the drag itself.
   page.dataset.pageNumber = pageNumber;
   page.setAttribute("aria-label", `Страница ${pageNumber}`);
 
@@ -541,17 +559,13 @@ function renderArabicPage(verses, pageNumber, direction = 0) {
   page.append(header, text, footer);
   elements.verses.replaceChildren(page);
   elements.verses.setAttribute("aria-busy", "false");
-  requestAnimationFrame(() => {
-    fitMushafText(text);
-    if (document.fonts && document.fonts.status !== "loaded") {
-      document.fonts.ready.then(() => {
-        if (text.isConnected) fitMushafText(text);
-      });
-    }
-    requestAnimationFrame(() => {
-      page.classList.remove("enter-from-right", "enter-from-left");
-    });
-  });
+  // Fit before the browser paints the newly inserted page.
+  fitMushafText(text);
+  text.scrollTop = 0;
+  if (direction) page.classList.add(direction > 0 ? "turn-in-from-left" : "turn-in-from-right");
+  if (window.matchMedia("(orientation: landscape)").matches) {
+    window.scrollTo({ top: 0, behavior: "instant" });
+  }
 }
 
 async function showQuranPage(pageNumber, direction = 0) {
@@ -581,10 +595,14 @@ async function showQuranPage(pageNumber, direction = 0) {
     prefetchAdjacentPages(nextPage);
     renderChapterList(elements.search.value);
   } catch (error) {
-    if (error.name !== "AbortError") {
-      elements.verses.innerHTML = '<p class="mushaf-page-error">Не удалось загрузить страницу. Коснитесь экрана и попробуйте ещё раз.</p>';
+    if (error.name !== "AbortError" && state.readingMode === "arabic") {
+      // Keep the current page visible if a swipe request fails.
+      if (!elements.verses.querySelector(".mushaf-page")) {
+        elements.verses.innerHTML = '<p class="mushaf-page-error">Не удалось загрузить страницу. Коснитесь экрана и попробуйте ещё раз.</p>';
+      }
     }
   } finally {
+    elements.verses.setAttribute("aria-busy", "false");
     state.pageTransitioning = false;
   }
 }
@@ -620,15 +638,26 @@ function setMushafChrome(visible, { autoHide = true } = {}) {
 }
 
 function turnPage(direction) {
-  if (state.readingMode !== "arabic") return;
+  if (state.readingMode !== "arabic" || state.activeView !== "reader" || state.pageTransitioning) return;
   const target = state.activePage + direction;
   if (target < 1 || target > MAX_QURAN_PAGE) return;
   setMushafChrome(false);
   showQuranPage(target, direction);
 }
 
+function updateReaderViewport() {
+  const viewport = document.querySelector('meta[name="viewport"]');
+  const base = "width=device-width, initial-scale=1.0, viewport-fit=cover";
+  const fullPage = state.readingMode === "arabic" && state.activeView === "reader";
+  if (viewport) {
+    const next = fullPage ? base + ", maximum-scale=1.0, user-scalable=no" : base;
+    if (viewport.content !== next) viewport.content = next;
+  }
+}
+
 function updateReadingModeControls() {
   const arabicMode = state.readingMode === "arabic";
+  updateReaderViewport();
   document.body.classList.toggle("arabic-reading-mode", arabicMode);
   elements.pageBookmarkButton.hidden = !arabicMode || state.activeView !== "reader";
   elements.readingModeButtons.forEach((button) => {
@@ -684,6 +713,7 @@ function toggleReaderOptions() {
 
 function setActiveView(view) {
   state.activeView = view;
+  updateReaderViewport();
   closeFootnote();
   closeReaderOptions();
   const libraryView = view === "notes" || view === "bookmarks";
@@ -1137,7 +1167,11 @@ elements.updateDialog.addEventListener("click", (event) => {
 elements.updateAppButton.addEventListener("click", applyAppUpdate);
 elements.verses.addEventListener("click", (event) => {
   if (state.readingMode === "arabic") {
-    if (state.suppressPageTap) return;
+    if (state.suppressPageTap || state.pageTransitioning) return;
+    if (event.target.closest(".mushaf-page-error")) {
+      showQuranPage(state.activePage);
+      return;
+    }
     const visible = document.body.classList.contains("mushaf-chrome-visible");
     setMushafChrome(!visible);
     return;
@@ -1155,57 +1189,69 @@ elements.verses.addEventListener("click", (event) => {
   const marker = event.target.closest("sup[foot_note]");
   if (marker) openFootnote(marker);
 });
-elements.verses.addEventListener("touchstart", (event) => {
-  if (state.readingMode !== "arabic" || event.touches.length !== 1) return;
-  const touch = event.touches[0];
-  swipeStart = {
-    x: touch.clientX,
-    y: touch.clientY,
-    page: elements.verses.querySelector(".mushaf-page"),
-    horizontal: false,
-  };
-}, { passive: true });
-elements.verses.addEventListener("touchmove", (event) => {
-  if (state.readingMode !== "arabic" || !swipeStart || event.touches.length !== 1) return;
-  const touch = event.touches[0];
-  const deltaX = touch.clientX - swipeStart.x;
-  const deltaY = touch.clientY - swipeStart.y;
-  if (!swipeStart.horizontal && Math.abs(deltaX) > 10 && Math.abs(deltaX) > Math.abs(deltaY) * 1.15) {
-    swipeStart.horizontal = true;
-  }
-  if (!swipeStart.horizontal || !swipeStart.page) return;
-  swipeStart.page.classList.add("is-dragging");
-  swipeStart.page.style.transform = `translate3d(${deltaX * 0.2}px, 0, 0)`;
-  swipeStart.page.style.opacity = String(1 - Math.min(Math.abs(deltaX) / 1200, 0.1));
-}, { passive: true });
-elements.verses.addEventListener("touchend", (event) => {
-  if (state.readingMode !== "arabic" || !swipeStart) return;
-  const touch = event.changedTouches[0];
-  const deltaX = touch.clientX - swipeStart.x;
-  const deltaY = touch.clientY - swipeStart.y;
-  const draggedPage = swipeStart.page;
-  swipeStart = null;
-
-  if (draggedPage) {
-    draggedPage.classList.remove("is-dragging");
-    draggedPage.style.transform = "";
-    draggedPage.style.opacity = "";
-  }
-
-  if (Math.abs(deltaX) < 52 || Math.abs(deltaX) < Math.abs(deltaY) * 1.2) return;
+function suppressMushafTap() {
   state.suppressPageTap = true;
-  // Quran pages progress from right to left: a rightward swipe opens the next page.
-  turnPage(deltaX > 0 ? 1 : -1);
-  window.setTimeout(() => { state.suppressPageTap = false; }, 320);
-}, { passive: true });
-elements.verses.addEventListener("touchcancel", () => {
-  if (swipeStart?.page) {
-    swipeStart.page.classList.remove("is-dragging");
-    swipeStart.page.style.transform = "";
-    swipeStart.page.style.opacity = "";
+  window.clearTimeout(pageTapTimer);
+  pageTapTimer = window.setTimeout(() => { state.suppressPageTap = false; }, 280);
+}
+
+elements.verses.addEventListener("touchstart", (event) => {
+  swipeStart = null;
+  if (state.readingMode !== "arabic" || state.activeView !== "reader") return;
+  if (event.touches.length !== 1) {
+    suppressMushafTap();
+    if (event.cancelable) event.preventDefault();
+    return;
   }
+  if (state.pageTransitioning) return;
+  const touch = event.touches[0];
+  swipeStart = { x: touch.clientX, y: touch.clientY, id: touch.identifier, axis: null };
+}, { passive: false });
+elements.verses.addEventListener("touchmove", (event) => {
+  if (state.readingMode !== "arabic" || state.activeView !== "reader") return;
+  if (event.touches.length !== 1) {
+    swipeStart = null;
+    suppressMushafTap();
+    if (event.cancelable) event.preventDefault();
+    return;
+  }
+  if (!swipeStart) return;
+  const touch = event.touches[0];
+  const dx = Math.abs(touch.clientX - swipeStart.x);
+  const dy = Math.abs(touch.clientY - swipeStart.y);
+  if (!swipeStart.axis && Math.max(dx, dy) >= 12) {
+    swipeStart.axis = dx > dy * 1.2 ? "x" : "y";
+  }
+  if (swipeStart.axis === "x" && event.cancelable) event.preventDefault();
+}, { passive: false });
+elements.verses.addEventListener("touchend", (event) => {
+  const start = swipeStart;
+  swipeStart = null;
+  if (!start || state.readingMode !== "arabic" || state.activeView !== "reader") return;
+  const touch = Array.from(event.changedTouches).find((item) => item.identifier === start.id);
+  if (!touch) return;
+  const dx = touch.clientX - start.x;
+  const dy = touch.clientY - start.y;
+  if (Math.max(Math.abs(dx), Math.abs(dy)) >= 12) suppressMushafTap();
+  if (start.axis === "y" || Math.abs(dx) < 52 || Math.abs(dx) < Math.abs(dy) * 1.2) return;
+  if (event.cancelable) event.preventDefault();
+  // Preserve the Quran's right-to-left page progression.
+  turnPage(dx > 0 ? 1 : -1);
+}, { passive: false });
+elements.verses.addEventListener("touchcancel", () => {
+  if (swipeStart) suppressMushafTap();
   swipeStart = null;
 }, { passive: true });
+// Safari may ignore viewport zoom limits; block pinch gestures in the full-page reader only.
+["gesturestart", "gesturechange", "gestureend"].forEach((type) => {
+  elements.verses.addEventListener(type, (event) => {
+    if (state.readingMode === "arabic" && state.activeView === "reader" && event.cancelable) {
+      swipeStart = null;
+      suppressMushafTap();
+      event.preventDefault();
+    }
+  }, { passive: false });
+});
 elements.verses.addEventListener("keydown", (event) => {
   const marker = event.target.closest("sup[foot_note]");
   if (marker && (event.key === "Enter" || event.key === " ")) {
@@ -1235,8 +1281,11 @@ document.addEventListener("keydown", (event) => {
 });
 window.addEventListener("resize", () => {
   if (state.activeFootnoteMarker) positionFootnote(state.activeFootnoteMarker);
-  const mushafText = elements.verses.querySelector(".mushaf-page-text");
-  if (mushafText && state.readingMode === "arabic") requestAnimationFrame(() => fitMushafText(mushafText));
+  window.clearTimeout(resizeFitTimer);
+  resizeFitTimer = window.setTimeout(() => {
+    const mushafText = elements.verses.querySelector(".mushaf-page-text");
+    if (mushafText && state.readingMode === "arabic" && state.activeView === "reader") fitMushafText(mushafText);
+  }, 120);
 });
 window.addEventListener("scroll", () => closeFootnote(), { passive: true });
 window.addEventListener("hashchange", () => showChapter(chapterFromHash()));
