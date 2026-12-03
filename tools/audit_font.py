@@ -47,3 +47,21 @@ try:
 except Exception as e:print('QPC_ERROR',str(e))
 for name in f.getGlyphOrder():
     if name in ['uni0600','uni06DF'] or 'zero' in name.lower():print('GLYPH_NAME',name)
+
+alt=TTFont('fonts/AmiriQuran-Regular.ttf')
+altmap=alt.getBestCmap(); altgs=alt.getGlyphSet()
+bad={chr(0x6df),chr(0x6e3),chr(0x6eb)}
+affected=[w for v in verses for w in v['text_uthmani'].split() if any(c in bad for c in w)]
+missing={hex(ord(c)) for w in affected for c in w if ord(c) not in altmap}
+print('ALT_AFFECTED_WORDS',len(affected),'MISSING',missing)
+af=hb.Font(hb.Face(pathlib.Path('fonts/AmiriQuran-Regular.ttf').read_bytes()));hb.ot_font_set_funcs(af)
+def altshape(w):
+    buf=hb.Buffer();buf.add_str(w);buf.guess_segment_properties();buf.language='ar';hb.shape(af,buf)
+    return [(alt.getGlyphName(x.codepoint),x.cluster) for x in buf.glyph_infos],buf
+for c in sorted(bad):
+    name=altmap.get(ord(c));rec=RecordingPen();altgs[name].draw(rec);bounds=BoundsPen(altgs);altgs[name].draw(bounds)
+    print('ALT_GLYPH',hex(ord(c)),name,'width',altgs[name].width,'bounds',bounds.bounds,'contours',sum(op=='closePath' for op,args in rec.value))
+    w=next(w for w in affected if c in w); print('ALT_EXAMPLE',w,altshape(w)[0])
+invalid=[w for w in set(affected) if any(g in ('.notdef','uni25CC','dottedCircle') for g,i in altshape(w)[0])]
+print('ALT_INVALID',len(invalid),invalid[:10])
+assert not missing and not invalid
