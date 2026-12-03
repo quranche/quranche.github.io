@@ -1291,3 +1291,34 @@ body.arabic-reading-mode:not(.library-mode).menu-open .scrim {
     font-size: clamp(24px, 3.5vw, 36px);
   }
 }
+
+
+/* Match the ayah markers; decorative frames only, without modifying Quran text. */
+.mushaf-page-header > span:last-child,
+.mushaf-surah-opening > p {
+  box-sizing: border-box;
+  border: 1px solid #d9b66f;
+  border-radius: 12px;
+  box-shadow: inset 0 0 0 1px #000, inset 0 0 0 2px #8e7547;
+  background: #000;
+  color: #fff;
+}
+.mushaf-page-header > span:last-child {
+  min-width: 0;
+  max-width: 78%;
+  padding: .25em .65em;
+  text-align: center;
+}
+.mushaf-surah-opening {
+  display: grid;
+  justify-items: center;
+  gap: .22em;
+}
+.mushaf-surah-opening > p {
+  width: fit-content;
+  max-width: 100%;
+  padding: .12em .65em;
+}
+.mushaf-surah-opening > .mushaf-basmala {
+  margin: 0;
+}
