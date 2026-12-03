@@ -1809,3 +1809,36 @@ body.arabic-reading-mode .topbar > .reading-mode-switch::before { transform: tra
 }
 .mushaf-popup-note:disabled { opacity: .4; }
 .verse-card { scroll-margin-top: 85px; }
+
+
+/* Translation reading mode: hide controls without reflowing Quran content. */
+body:not(.arabic-reading-mode):not(.library-mode) .topbar,
+body:not(.arabic-reading-mode):not(.library-mode) .bottom-nav {
+  transition: opacity .2s ease, transform .2s ease, visibility .2s;
+}
+body.translation-chrome-hidden:not(.arabic-reading-mode):not(.library-mode) .topbar {
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transform: translateY(-12px);
+}
+body.translation-chrome-hidden:not(.arabic-reading-mode):not(.library-mode) .bottom-nav {
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transform: translate(-50%, 12px);
+}
+/* Prevent iOS native text selection only in the full-page reader and its popup. */
+body.arabic-reading-mode:not(.library-mode) .mushaf-page,
+body.arabic-reading-mode:not(.library-mode) .mushaf-page *,
+.mushaf-translation-dialog,
+.mushaf-translation-dialog * {
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+.mushaf-translation-dialog .russian-dialog-head { align-items: center; }
+@media (prefers-reduced-motion: reduce) {
+  body:not(.arabic-reading-mode):not(.library-mode) .topbar,
+  body:not(.arabic-reading-mode):not(.library-mode) .bottom-nav { transition: none; }
+}

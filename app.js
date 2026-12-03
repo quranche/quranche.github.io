@@ -1,5 +1,5 @@
 const CHECHEN_TRANSLATION_ID = 106;
-const CURRENT_APP_VERSION = "2026.12.03.16";
+const CURRENT_APP_VERSION = "2026.12.03.17";
 const LAST_SEEN_VERSION_KEY = "quran-chechen-last-seen-version";
 const BASMALA = "بِسْمِ ٱللَّهِ ٱلرَّحْمَـٰنِ ٱلرَّحِيمِ";
 const NOTES_STORAGE_KEY = "quran-chechen-notes-v1";
@@ -94,6 +94,8 @@ let pageTapTimer;
 let verseHoldTimer;
 let popupVerse = null;
 let bookmarkScrollFrame = 0;
+let translationTouch = null;
+let translationTapBlockedUntil = 0;
 let editingVerse = null;
 let translationGeneration = 0;
 
@@ -700,6 +702,7 @@ function updateReadingModeControls() {
 
 function setReadingMode(mode) {
   if ((mode !== "arabic" && mode !== "translation") || mode === state.readingMode) return;
+  setTranslationChrome(true);
   clearMushafSelection();
   state.readingMode = mode;
   localStorage.setItem(READING_MODE_STORAGE_KEY, mode);
@@ -717,6 +720,7 @@ function setReadingMode(mode) {
 }
 
 function setActiveView(view) {
+  setTranslationChrome(true);
   clearMushafSelection();
   state.activeView = view;
   updateReaderViewport();
@@ -1028,6 +1032,15 @@ function clearMushafSelection() {
   window.clearTimeout(verseHoldTimer);
 }
 
+function isTranslationReader() {
+  return state.readingMode === "translation" && state.activeView === "reader";
+}
+
+function setTranslationChrome(visible) {
+  document.body.classList.toggle("translation-chrome-hidden", !visible && isTranslationReader());
+  if (visible) translationTouch = null;
+}
+
 function noteFromMushafTranslation() {
   if (!elements.mushafTranslation.open || !popupVerse || elements.mushafTranslationNote.disabled) return;
   const verse = popupVerse;
@@ -1049,7 +1062,9 @@ async function openMushafTranslation(key) {
   elements.mushafTranslationText.textContent = "Загрузка перевода…";
   elements.mushafTranslationFootnote.hidden = true;
   elements.mushafTranslationFootnote.replaceChildren();
+  window.getSelection()?.removeAllRanges();
   if (!elements.mushafTranslation.open) elements.mushafTranslation.showModal();
+  window.getSelection()?.removeAllRanges();
   try {
     const resolved = await resolveMushafVerse(key);
     if (generation !== translationGeneration || !elements.mushafTranslation.open) return;
@@ -1213,6 +1228,7 @@ function chapterFromHash() {
 }
 
 function openMenu() {
+  setTranslationChrome(true);
   if (state.readingMode === "arabic" && state.activeView === "reader") {
     setMushafChrome(true, { autoHide: false });
   }
@@ -1279,6 +1295,38 @@ elements.updateDialog.addEventListener("click", (event) => {
   if (event.target === elements.updateDialog) elements.updateDialog.close();
 });
 elements.updateAppButton.addEventListener("click", applyAppUpdate);
+// Reading chrome responds only to real gestures, never programmatic scrolling.
+elements.reader.addEventListener("touchstart", (event) => {
+  translationTouch = null;
+  if (!isTranslationReader() || event.touches.length !== 1) return;
+  const touch = event.touches[0];
+  translationTouch = { x: touch.clientX, y: touch.clientY, id: touch.identifier, moved: false };
+}, { passive: true });
+elements.reader.addEventListener("touchmove", (event) => {
+  if (!translationTouch || !isTranslationReader() || event.touches.length !== 1) return;
+  const touch = event.touches[0];
+  if (touch.identifier !== translationTouch.id) return;
+  if (Math.abs(touch.clientY - translationTouch.y) >= 12 || Math.abs(touch.clientX - translationTouch.x) >= 16) {
+    translationTouch.moved = true;
+    translationTapBlockedUntil = Date.now() + 350;
+    setTranslationChrome(false);
+  }
+}, { passive: true });
+["touchend", "touchcancel"].forEach((type) => {
+  elements.reader.addEventListener(type, () => {
+    if (translationTouch?.moved) translationTapBlockedUntil = Date.now() + 350;
+    translationTouch = null;
+  }, { passive: true });
+});
+elements.reader.addEventListener("wheel", () => {
+  if (isTranslationReader()) setTranslationChrome(false);
+}, { passive: true });
+elements.reader.addEventListener("click", (event) => {
+  if (!isTranslationReader() || !document.body.classList.contains("translation-chrome-hidden") || Date.now() < translationTapBlockedUntil) return;
+  if (event.target.closest("button, a, input, textarea, sup[foot_note]")) return;
+  setTranslationChrome(true);
+});
+elements.mushafTranslation.addEventListener("contextmenu", (event) => event.preventDefault());
 elements.verses.addEventListener("click", (event) => {
   if (state.readingMode === "arabic") {
     if (state.suppressPageTap || state.pageTransitioning) return;
@@ -1327,9 +1375,9 @@ elements.verses.addEventListener("touchstart", (event) => {
   swipeStart = start;
   if (start.key) verseHoldTimer = window.setTimeout(() => {
     if (swipeStart === start && !start.axis && isMushafReader()) {
+      // Arm the action, but wait for the finger to lift before showing the dialog.
       start.held = true;
       suppressMushafTap();
-      openMushafTranslation(start.key);
     }
   }, 550);
 }, { passive: false });
@@ -1364,6 +1412,8 @@ elements.verses.addEventListener("touchend", (event) => {
   if (start.held) {
     suppressMushafTap();
     if (event.cancelable) event.preventDefault();
+    window.getSelection()?.removeAllRanges();
+    openMushafTranslation(start.key);
     return;
   }
   const touch = Array.from(event.changedTouches).find((item) => item.identifier === start.id);
