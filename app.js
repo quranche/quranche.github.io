@@ -1,4 +1,6 @@
 const CHECHEN_TRANSLATION_ID = 106;
+const CURRENT_APP_VERSION = "2026.12.03.4";
+const LAST_SEEN_VERSION_KEY = "quran-chechen-last-seen-version";
 const BASMALA = "بِسْمِ ٱللَّهِ ٱلرَّحْمَـٰنِ ٱلرَّحِيمِ";
 const NOTES_STORAGE_KEY = "quran-chechen-notes-v1";
 const BOOKMARKS_STORAGE_KEY = "quran-chechen-page-bookmarks-v1";
@@ -73,7 +75,14 @@ const elements = {
   russianDialogClose: document.querySelector("#russianDialogClose"),
   russianVerseKey: document.querySelector("#russianVerseKey"),
   russianTranslationText: document.querySelector("#russianTranslationText"),
+  updateDialog: document.querySelector("#updateDialog"),
+  updateDialogClose: document.querySelector("#updateDialogClose"),
+  updateVersion: document.querySelector("#updateVersion"),
+  updateChanges: document.querySelector("#updateChanges"),
+  updateAppButton: document.querySelector("#updateAppButton"),
 };
+
+let pendingAppVersion = CURRENT_APP_VERSION;
 
 let mushafChromeTimer;
 let swipeStart = null;
@@ -160,7 +169,9 @@ function noteForVerse(verseKey) {
 }
 
 function localDataUrl(path) {
-  return new URL(path, window.location.href);
+  const url = new URL(path, window.location.href);
+  url.searchParams.set("v", CURRENT_APP_VERSION);
+  return url;
 }
 
 async function fetchJson(url, signal) {
@@ -170,6 +181,49 @@ async function fetchJson(url, signal) {
   });
   if (!response.ok) throw new Error(`Local Quran data: ${response.status}`);
   return response.json();
+}
+
+function showUpdateDialog(manifest) {
+  pendingAppVersion = manifest.version || CURRENT_APP_VERSION;
+  elements.updateVersion.textContent = pendingAppVersion;
+  elements.updateChanges.replaceChildren();
+  (manifest.changes || []).forEach((change) => {
+    const item = document.createElement("li");
+    item.textContent = change;
+    elements.updateChanges.append(item);
+  });
+  if (!elements.updateDialog.open) elements.updateDialog.showModal();
+}
+
+async function checkForUpdates() {
+  try {
+    const url = new URL("./version.json", window.location.href);
+    url.searchParams.set("t", Date.now());
+    const response = await fetch(url, { cache: "no-store", headers: { Accept: "application/json" } });
+    if (!response.ok) return;
+    const manifest = await response.json();
+    const lastSeen = localStorage.getItem(LAST_SEEN_VERSION_KEY);
+    if (manifest.version !== CURRENT_APP_VERSION || lastSeen !== CURRENT_APP_VERSION) {
+      showUpdateDialog(manifest);
+    }
+  } catch {}
+}
+
+async function applyAppUpdate() {
+  elements.updateAppButton.disabled = true;
+  elements.updateAppButton.textContent = "Обновление…";
+  localStorage.setItem(LAST_SEEN_VERSION_KEY, pendingAppVersion);
+  try {
+    if ("caches" in window) {
+      const cacheNames = await caches.keys();
+      await Promise.all(cacheNames.map((name) => caches.delete(name)));
+    }
+  } finally {
+    const url = new URL(window.location.href);
+    url.searchParams.set("v", pendingAppVersion);
+    url.searchParams.set("refresh", Date.now());
+    window.location.replace(url.href);
+  }
 }
 
 async function loadChapters() {
@@ -1047,6 +1101,11 @@ elements.russianDialogClose.addEventListener("click", closeRussianTranslation);
 elements.russianDialog.addEventListener("click", (event) => {
   if (event.target === elements.russianDialog) closeRussianTranslation();
 });
+elements.updateDialogClose.addEventListener("click", () => elements.updateDialog.close());
+elements.updateDialog.addEventListener("click", (event) => {
+  if (event.target === elements.updateDialog) elements.updateDialog.close();
+});
+elements.updateAppButton.addEventListener("click", applyAppUpdate);
 elements.verses.addEventListener("click", (event) => {
   if (state.readingMode === "arabic") {
     if (state.suppressPageTap) return;
@@ -1173,6 +1232,7 @@ async function init() {
     elements.status.className = "reader-status error";
     elements.status.textContent = "Не удалось загрузить локальные данные Корана. Обновите страницу позднее.";
   }
+  checkForUpdates();
 }
 
 init();

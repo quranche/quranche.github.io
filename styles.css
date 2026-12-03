@@ -581,6 +581,30 @@ body.arabic-reading-mode.library-mode .mushaf-pager { display: none; }
 .russian-translation-text.error { color: #ff9a9a; }
 .russian-translation-credit { margin: 22px 0 0; color: var(--muted); font-size: 13px; }
 
+.update-dialog {
+  width: min(520px, calc(100% - 28px));
+  max-height: min(82dvh, 700px);
+  margin: auto;
+  padding: 0;
+  overflow: auto;
+  border: 1px solid #3c3c3c;
+  border-radius: 24px;
+  background: #111111;
+  color: #ffffff;
+  box-shadow: 0 30px 100px rgba(0,0,0,.8);
+}
+.update-dialog[open] { animation: dialog-in .2s ease both; }
+.update-dialog::backdrop { background: rgba(0,0,0,.78); backdrop-filter: blur(6px); }
+.update-dialog-content { padding: 28px; }
+.update-dialog-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 18px; }
+.update-dialog-head h2 { margin: 7px 0 0; font-size: 27px; }
+.update-dialog-description { margin: 28px 0 12px; color: #a7a7a7; font-size: 14px; }
+.update-changes { margin: 0; padding: 0; list-style: none; }
+.update-changes li { position: relative; margin: 9px 0; padding: 12px 14px 12px 40px; border-radius: 12px; background: #1b1b1b; line-height: 1.45; }
+.update-changes li::before { content: "✓"; position: absolute; left: 15px; color: #5de0ea; font-weight: 800; }
+.update-app-button { width: 100%; min-height: 50px; margin-top: 24px; border: 0; border-radius: 14px; background: #ffffff; color: #000000; font-size: 16px; font-weight: 800; cursor: pointer; }
+.update-app-button:disabled { opacity: .65; cursor: wait; }
+
 .verse-card.has-note {
   border-left: 5px solid var(--note-color, #ffe85a);
   box-shadow: 0 10px 38px color-mix(in srgb, var(--note-color, #ffe85a) 10%, transparent);
