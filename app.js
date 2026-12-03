@@ -1,5 +1,5 @@
 const CHECHEN_TRANSLATION_ID = 106;
-const CURRENT_APP_VERSION = "2026.12.03.21";
+const CURRENT_APP_VERSION = "2026.12.03.22";
 const LAST_SEEN_VERSION_KEY = "quran-chechen-last-seen-version";
 const ACCEPTED_UPDATE_KEY = "quran-chechen-accepted-update-v2";
 const BASMALA = "بِسْمِ ٱللَّهِ ٱلرَّحْمَـٰنِ ٱلرَّحِيمِ";
@@ -69,6 +69,7 @@ const elements = {
   noteText: document.querySelector("#noteText"),
   deleteNote: document.querySelector("#deleteNote"),
   pageBookmarkButton: document.querySelector("#pageBookmarkButton"),
+  themeButton: document.querySelector("#themeButton"),
   readingModeButtons: document.querySelectorAll("[data-reading-mode]"),
   mushafPager: document.querySelector("#mushafPager"),
   mushafPageCounter: document.querySelector("#mushafPageCounter"),
@@ -1325,6 +1326,23 @@ function closeMenu() {
 
 elements.fontSize.addEventListener("input", (event) => {
   document.documentElement.style.setProperty("--arabic-size", `${event.target.value}px`);
+});
+function setAppTheme(theme, persist = true) {
+  const light = theme === "light";
+  const value = light ? "light" : "dark";
+  document.documentElement.dataset.theme = value;
+  const meta = document.querySelector('meta[name="theme-color"]');
+  if (meta) meta.content = light ? "#ffffff" : "#000000";
+  elements.themeButton.setAttribute("aria-label", light ? "Включить тёмную тему" : "Включить светлую тему");
+  elements.themeButton.title = light ? "Тёмная тема" : "Светлая тема";
+  elements.themeButton.setAttribute("aria-pressed", String(light));
+  if (persist) {
+    try { localStorage.setItem("quran-chechen-theme", value); } catch {}
+  }
+}
+setAppTheme(document.documentElement.dataset.theme, false);
+elements.themeButton.addEventListener("click", () => {
+  setAppTheme(document.documentElement.dataset.theme === "light" ? "dark" : "light");
 });
 elements.pageBookmarkButton.addEventListener("click", toggleCurrentPageBookmark);
 elements.readingModeButtons.forEach((button) => {

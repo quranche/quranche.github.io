@@ -4,12 +4,20 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <meta name="theme-color" content="#000000" />
+    <script>
+      try {
+        if (localStorage.getItem("quran-chechen-theme") === "light") {
+          document.documentElement.dataset.theme = "light";
+          document.querySelector('meta[name="theme-color"]').content = "#ffffff";
+        }
+      } catch {}
+    </script>
     <meta name="description" content="Арабский текст Корана и чеченский перевод Магомеда Магомедова из Quran.com." />
     <title>Коран — чеченский перевод</title>
     <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
     <link rel="preload" href="./fonts/UthmanicHafs1Ver18-display.woff2" as="font" type="font/woff2" crossorigin />
     <link rel="preload" href="./fonts/AmiriQuran-Regular.ttf" as="font" type="font/ttf" crossorigin />
-    <link rel="stylesheet" href="./styles.css?v=20261203-21" />
+    <link rel="stylesheet" href="./styles.css?v=20261203-22" />
   </head>
   <body>
     <div class="app-shell">
@@ -28,6 +36,10 @@
             <span class="large-a">А</span>
           </label>
           <div class="reader-page-actions">
+            <button class="theme-button" id="themeButton" type="button" aria-label="Включить светлую тему" aria-pressed="false">
+              <svg class="theme-sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M4.93 4.93l1.42 1.42m11.3 11.3 1.42 1.42M4.93 19.07l1.42-1.42m11.3-11.3 1.42-1.42"/></svg>
+              <svg class="theme-moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20.9 13.35A9 9 0 0 1 10.65 3.1a9 9 0 1 0 10.25 10.25Z"/></svg>
+            </button>
             <button class="page-bookmark-button" id="pageBookmarkButton" type="button" aria-label="Добавить страницу в закладки" aria-pressed="false" hidden>
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.5 4.5a2 2 0 0 1 2-2h7a2 2 0 0 1 2 2v17l-5.5-4-5.5 4z" /></svg>
             </button>
@@ -216,6 +228,6 @@
       </form>
     </dialog>
 
-    <script src="./app.js?v=20261203-21" defer></script>
+    <script src="./app.js?v=20261203-22" defer></script>
   </body>
 </html>

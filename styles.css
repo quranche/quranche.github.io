@@ -1952,3 +1952,173 @@ body.arabic-reading-mode:not(.library-mode) .topbar .page-bookmark-button {
 }
 .sidebar .sidebar-header { margin-bottom: 16px; }
 .sidebar .surah-list { padding-top: 0; }
+
+
+/* Theme control: no text metrics or religious content changes. */
+.topbar .reader-page-actions { gap: 5px; }
+.topbar .theme-button {
+  flex: 0 0 40px;
+  width: 40px;
+  height: 40px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 1px solid rgba(217,182,111,.65);
+  border-radius: 12px;
+  color: var(--reader-gold-text);
+  background: #101010;
+  cursor: pointer;
+}
+.theme-button svg {
+  grid-area: 1 / 1;
+  width: 21px;
+  height: 21px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.65;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.theme-button .theme-moon { display: none; }
+html[data-theme="light"] .theme-button .theme-sun { display: none; }
+html[data-theme="light"] .theme-button .theme-moon { display: block; }
+body.arabic-reading-mode.mushaf-chrome-visible:not(.library-mode) .topbar .theme-button { pointer-events: auto; }
+body.arabic-reading-mode.library-mode .topbar .reader-page-actions { opacity: 1; pointer-events: auto; background: transparent; border: 0; padding: 0; }
+@media (max-width: 900px) {
+  .topbar, body.arabic-reading-mode .topbar {
+    grid-template-columns: minmax(0,1fr) minmax(0,172px) minmax(0,1fr);
+    gap: 6px;
+  }
+  .topbar > .topbar-actions { width: auto; justify-content: flex-end; }
+  .topbar > .reading-mode-switch { width: 100%; }
+}
+@media (max-width: 520px) {
+  .topbar, body.arabic-reading-mode .topbar {
+    grid-template-columns: 77px minmax(0,1fr) 77px;
+    column-gap: 5px;
+    padding-inline: 10px;
+  }
+  .topbar .theme-button,
+  .topbar .page-bookmark-button,
+  body.arabic-reading-mode:not(.library-mode) .topbar .page-bookmark-button {
+    width: 36px;
+    height: 36px;
+    flex-basis: 36px;
+    border-radius: 10px;
+  }
+  .topbar > .reading-mode-switch { max-width: 172px; }
+  .topbar > .reading-mode-switch button { padding-inline: 3px; font-size: 12px; }
+}
+@media (max-width: 350px) {
+  .topbar > .reading-mode-switch button { font-size: 11px; }
+}
+
+/* Light palette: only paint properties are overridden. */
+html[data-theme="light"] {
+  color-scheme: light;
+  --bg: #ffffff;
+  --surface: #fdfcf9;
+  --surface-soft: #f2efe8;
+  --ink: #171717;
+  --muted: #67635b;
+  --line: #e0d9ca;
+  --green: #171717;
+  --green-2: #795b27;
+  --gold: #a88442;
+  --reader-gold: #a88442;
+  --reader-gold-text: #795b27;
+  --shadow: 0 10px 32px rgba(62,45,19,.08);
+  background: var(--bg);
+}
+html[data-theme="light"] .mushaf-page { background: var(--bg); }
+html[data-theme="light"] .mushaf-page-text,
+html[data-theme="light"] .mushaf-page-header,
+html[data-theme="light"] .mushaf-page-number,
+html[data-theme="light"] .mushaf-translation-arabic,
+html[data-theme="light"] .note-card-arabic,
+html[data-theme="light"] .note-card-translation { color: var(--ink); }
+html[data-theme="light"] .basmala { color: var(--ink); }
+html[data-theme="light"] .mushaf-page-header > span:last-child,
+html[data-theme="light"] .mushaf-ayah-marker {
+  background: var(--bg);
+  border-color: var(--reader-gold);
+  color: var(--reader-gold-text);
+}
+html[data-theme="light"] .mushaf-surah-opening > p {
+  background: var(--bg);
+  border-color: var(--reader-gold);
+  color: var(--ink);
+}
+html[data-theme="light"] .mushaf-surah-opening > p:first-child { color: var(--reader-gold-text); }
+html[data-theme="light"] .mushaf-surah-opening > p:first-child::before,
+html[data-theme="light"] .mushaf-surah-opening > p:first-child::after,
+html[data-theme="light"] .surah-hero h2::before,
+html[data-theme="light"] .surah-hero h2::after { box-shadow: 0 0 0 .11em var(--surface), 0 0 0 calc(.11em + .5px) var(--reader-gold); }
+html[data-theme="light"] body.arabic-reading-mode.mushaf-chrome-visible:not(.library-mode) .topbar,
+html[data-theme="light"] body.arabic-reading-mode.library-mode .topbar,
+html[data-theme="light"] .topbar { background: rgba(255,255,255,.97); border-color: var(--line); }
+html[data-theme="light"] .sidebar { background: var(--bg); }
+html[data-theme="light"] .icon-button,
+html[data-theme="light"] body.arabic-reading-mode:not(.library-mode) .topbar .menu-button { background: var(--surface); color: var(--reader-gold-text); border-color: var(--reader-gold); }
+html[data-theme="light"] .surah-link.active { background: #f2eadb; color: var(--ink); }
+html[data-theme="light"] .surah-link.active .surah-index { border-color: var(--reader-gold); }
+html[data-theme="light"] .surah-link.active .surah-info small { color: var(--muted); }
+html[data-theme="light"] .surah-hero { background: var(--surface); color: var(--ink); }
+html[data-theme="light"] .surah-hero .eyebrow { color: var(--muted); }
+html[data-theme="light"] .verse-card { box-shadow: var(--shadow); }
+html[data-theme="light"] .topbar > .reading-mode-switch,
+html[data-theme="light"] .topbar .theme-button,
+html[data-theme="light"] .topbar .page-bookmark-button,
+html[data-theme="light"] body.arabic-reading-mode:not(.library-mode) .topbar .page-bookmark-button { background: var(--surface-soft); color: var(--reader-gold-text); border-color: var(--reader-gold); }
+html[data-theme="light"] .topbar > .reading-mode-switch::before { background: #e7dac0; }
+html[data-theme="light"] .topbar > .reading-mode-switch button { color: var(--muted); }
+html[data-theme="light"] .topbar > .reading-mode-switch button.active { color: var(--reader-gold-text); }
+html[data-theme="light"] .topbar .page-bookmark-button[aria-pressed="true"] { background: #e7dac0; }
+html[data-theme="light"] .bottom-nav-dock,
+html[data-theme="light"] .mushaf-pager { background: rgba(255,255,255,.97); border-color: var(--reader-gold); box-shadow: var(--shadow); color: var(--ink); }
+html[data-theme="light"] .bottom-nav-item { color: var(--muted); }
+html[data-theme="light"] .bottom-nav-item.active { background: #f0e5d0; color: var(--reader-gold-text); }
+html[data-theme="light"] .mushaf-pager button,
+html[data-theme="light"] .dialog-close,
+html[data-theme="light"] .note-edit,
+html[data-theme="light"] .bookmark-card-icon { background: var(--surface-soft); color: var(--reader-gold-text); border-color: var(--reader-gold); }
+html[data-theme="light"] .note-action,
+html[data-theme="light"] .russian-translation-action,
+html[data-theme="light"] .russian-translation-action:hover,
+html[data-theme="light"] .russian-translation-action:focus-visible,
+html[data-theme="light"] .chechen-text sup[foot_note] { background: #f5eee0; color: var(--reader-gold-text); }
+html[data-theme="light"] .verse-card.has-note .note-action { background: var(--note-color); color: #171717; }
+html[data-theme="light"] .chechen-text sup[foot_note]:hover,
+html[data-theme="light"] .chechen-text sup[foot_note]:focus-visible,
+html[data-theme="light"] .chechen-text sup[foot_note][aria-expanded="true"] { background: var(--reader-gold); color: #171717; }
+html[data-theme="light"] .note-card,
+html[data-theme="light"] .bookmark-card,
+html[data-theme="light"] .note-dialog,
+html[data-theme="light"] .russian-dialog,
+html[data-theme="light"] .update-dialog,
+html[data-theme="light"] .footnote-popover { background: var(--surface); color: var(--ink); border-color: var(--reader-gold); box-shadow: var(--shadow); }
+html[data-theme="light"] .bookmark-card-open,
+html[data-theme="light"] .russian-translation-text,
+html[data-theme="light"] .footnote-content { color: var(--ink); }
+html[data-theme="light"] .bookmark-card-open:hover { background: var(--surface-soft); }
+html[data-theme="light"] .bookmark-remove { background: #fff3f1; color: #9c3333; border-color: #e4b7b0; }
+html[data-theme="light"] .saved-note-preview { color: var(--ink); background: color-mix(in srgb, var(--note-color, #ffe85a) 18%, #ffffff); }
+html[data-theme="light"] .note-card-user-text { border-color: var(--line); }
+html[data-theme="light"] .note-dialog #noteText { background: var(--bg); color: var(--ink); }
+html[data-theme="light"] .note-dialog .color-picker legend,
+html[data-theme="light"] .note-dialog .note-text-label,
+html[data-theme="light"] .update-dialog-description,
+html[data-theme="light"] .footnote-content.loading,
+html[data-theme="light"] .mushaf-page-error { color: var(--muted); }
+html[data-theme="light"] .color-picker input:checked + span { border-color: var(--bg); }
+html[data-theme="light"] .note-dialog .save-note,
+html[data-theme="light"] .update-app-button { background: var(--reader-gold-text); color: #fff; }
+html[data-theme="light"] .note-dialog .delete-note { color: var(--reader-gold-text); }
+html[data-theme="light"] .update-changes li,
+html[data-theme="light"] .translation-unavailable { background: var(--surface-soft); color: var(--ink); border-color: var(--line); }
+html[data-theme="light"] .update-changes li::before { color: var(--reader-gold-text); }
+html[data-theme="light"] .footnote-close { background: var(--surface-soft); color: var(--reader-gold-text); }
+html[data-theme="light"] .note-dialog::backdrop,
+html[data-theme="light"] .russian-dialog::backdrop,
+html[data-theme="light"] .update-dialog::backdrop { background: rgba(50,40,25,.35); }
+html[data-theme="light"] .russian-translation-text.error { color: #a33a3a; }
