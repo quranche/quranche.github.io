@@ -1259,12 +1259,6 @@ body.arabic-reading-mode:not(.library-mode).menu-open .scrim {
   overflow-wrap: normal;
 }
 .mushaf-page-text::-webkit-scrollbar { display: none; }
-.mushaf-ayah-end {
-  display: inline-block;
-  direction: rtl;
-  unicode-bidi: isolate;
-  white-space: pre;
-}
 .mushaf-ayah-marker {
   display: inline-grid;
   direction: ltr;
@@ -1710,4 +1704,53 @@ body.library-mode .topbar > .reading-mode-switch { visibility: hidden; pointer-e
     width: 40px;
     height: 40px;
   }
+}
+
+
+/* Exact official Quran.com Uthmanic Hafs webfont, vendored without conversion.
+   Source: quran/quran.com-frontend-next/public/fonts/quran/hafs/uthmanic_hafs/UthmanicHafs1Ver18.woff2 */
+@font-face {
+  font-family: "QuranUthmanicHafs";
+  src: url("./fonts/UthmanicHafs1Ver18.woff2") format("woff2");
+  font-style: normal;
+  font-weight: 400;
+  font-display: block;
+}
+.mushaf-page-text,
+.mushaf-ayah-text,
+.arabic-text,
+.basmala,
+.mushaf-basmala,
+.note-card-arabic,
+.mushaf-translation-arabic {
+  font-family: "QuranUthmanicHafs", serif;
+  font-weight: 400;
+  font-style: normal;
+  font-synthesis: none;
+  letter-spacing: normal;
+  word-spacing: normal;
+  font-variant-ligatures: normal;
+  text-transform: none;
+}
+.mushaf-page-text {
+  text-align: right;
+  text-align-last: center;
+  text-justify: inter-word;
+  line-height: 1.9;
+}
+.mushaf-ayah-text {
+  display: inline;
+  white-space: normal;
+  unicode-bidi: normal;
+  word-break: normal;
+  overflow-wrap: normal;
+}
+.mushaf-ayah-marker {
+  margin-inline: .20em;
+  font-family: -apple-system, "Segoe UI", Arial, sans-serif;
+}
+.arabic-text {
+  text-wrap: wrap;
+  word-break: normal;
+  overflow-wrap: normal;
 }

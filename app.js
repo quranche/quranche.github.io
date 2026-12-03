@@ -1,5 +1,5 @@
 const CHECHEN_TRANSLATION_ID = 106;
-const CURRENT_APP_VERSION = "2026.12.03.14";
+const CURRENT_APP_VERSION = "2026.12.03.15";
 const LAST_SEEN_VERSION_KEY = "quran-chechen-last-seen-version";
 const BASMALA = "بِسْمِ ٱللَّهِ ٱلرَّحْمَـٰنِ ٱلرَّحِيمِ";
 const NOTES_STORAGE_KEY = "quran-chechen-notes-v1";
@@ -518,16 +518,6 @@ function fitMushafText(text) {
   text.style.fontSize = `${fitted}px`;
 }
 
-function splitMushafVerseEnd(source) {
-  // Split for layout only. Never normalize, trim or replace Quran characters.
-  // Include any standalone trailing signs together with the last Arabic word.
-  const tokens = [...source.matchAll(/\S+/gu)];
-  let last = tokens.length - 1;
-  while (last > 0 && !/[\u0621-\u064A\u0671-\u06D3]/u.test(tokens[last][0])) last -= 1;
-  const offset = last < 0 ? 0 : tokens[last].index;
-  return [source.slice(0, offset), source.slice(offset)];
-}
-
 function renderArabicPage(verses, pageNumber, direction = 0) {
   const page = document.createElement("article");
   page.className = "mushaf-page";
@@ -556,18 +546,17 @@ function renderArabicPage(verses, pageNumber, direction = 0) {
     const ayah = document.createElement("span");
     ayah.className = "mushaf-ayah";
     ayah.dataset.verseKey = verse.verse_key;
-    // Preserve the exact source string; wrap its last word and marker together.
-    const [prefix, ending] = splitMushafVerseEnd(verse.text_uthmani);
-    const tail = document.createElement("span");
-    tail.className = "mushaf-ayah-end";
-    tail.append(document.createTextNode(ending));
+    // Render the complete source ayah as one unmodified text node.
+    // The decorative number is a separate element, never part of the Quran string.
+    const sourceText = document.createElement("span");
+    sourceText.className = "mushaf-ayah-text";
+    sourceText.textContent = verse.text_uthmani;
 
     const marker = document.createElement("span");
     marker.className = "mushaf-ayah-marker";
     marker.setAttribute("aria-label", `Аят ${verse.verse_number}`);
     marker.textContent = toArabicIndic(verse.verse_number);
-    tail.append(marker);
-    ayah.append(document.createTextNode(prefix), tail);
+    ayah.append(sourceText, marker);
     text.append(ayah, document.createTextNode(" "));
   });
 
@@ -1289,7 +1278,8 @@ elements.verses.addEventListener("click", (event) => {
   if (state.readingMode === "arabic") {
     if (state.suppressPageTap || state.pageTransitioning) return;
     if (event.target.closest(".mushaf-page-error")) {
-      showQuranPage(state.activePage);
+      if (!document.fonts?.check('400 28px "QuranUthmanicHafs"', BASMALA)) window.location.reload();
+      else showQuranPage(state.activePage);
       return;
     }
     const ayah = event.target.closest(".mushaf-ayah");
@@ -1448,6 +1438,12 @@ async function init() {
   loadBookmarks();
   updateReadingModeControls();
   try {
+    // Wait for the Quran.com font before laying out any Quran text.
+    if (!document.fonts) throw new Error("Quran font loading is unavailable");
+    const loadedFonts = await document.fonts.load('400 28px "QuranUthmanicHafs"', BASMALA);
+    if (!loadedFonts.length || loadedFonts.some((font) => font.status !== "loaded")) {
+      throw new Error("Official Quran font failed to load");
+    }
     await loadChapters();
     if (state.readingMode === "arabic") {
       state.activeChapter = chapterFromHash();
@@ -1462,7 +1458,13 @@ async function init() {
     elements.list.innerHTML = '<p class="empty-list">Список сур недоступен</p>';
     elements.verses.replaceChildren();
     elements.status.className = "reader-status error";
-    elements.status.textContent = "Не удалось загрузить локальные данные Корана. Обновите страницу позднее.";
+    elements.status.textContent = "Не удалось загрузить локальные данные Корана или официальный шрифт. Обновите страницу.";
+    if (state.readingMode === "arabic") {
+      const errorMessage = document.createElement("p");
+      errorMessage.className = "mushaf-page-error";
+      errorMessage.textContent = "Не удалось загрузить данные или шрифт Корана. Перезагрузите приложение.";
+      elements.verses.append(errorMessage);
+    }
   }
   checkForUpdates();
 }
