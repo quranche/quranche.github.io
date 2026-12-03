@@ -1,5 +1,5 @@
 const CHECHEN_TRANSLATION_ID = 106;
-const CURRENT_APP_VERSION = "2026.12.03.18";
+const CURRENT_APP_VERSION = "2026.12.03.19";
 const LAST_SEEN_VERSION_KEY = "quran-chechen-last-seen-version";
 const BASMALA = "بِسْمِ ٱللَّهِ ٱلرَّحْمَـٰنِ ٱلرَّحِيمِ";
 const NOTES_STORAGE_KEY = "quran-chechen-notes-v1";
@@ -374,6 +374,31 @@ function setLoading() {
     <div class="loading-card"><span></span><span></span><span></span></div>`;
 }
 
+// The original Hafs font contains placeholder outlines for these three
+// Uthmani annotation code points. Use a verified compatible font for the
+// complete affected word; never replace or normalize any source character.
+function renderQuranSourceText(element, source) {
+  const value = String(source ?? "");
+  if (!/[\u06DF\u06E3\u06EB]/u.test(value)) {
+    element.textContent = value;
+    return;
+  }
+  const fragment = document.createDocumentFragment();
+  let cursor = 0;
+  for (const match of value.matchAll(/\S+/gu)) {
+    if (!/[\u06DF\u06E3\u06EB]/u.test(match[0])) continue;
+    fragment.append(document.createTextNode(value.slice(cursor, match.index)));
+    const word = document.createElement("span");
+    word.className = "quran-annotation-word";
+    word.textContent = match[0];
+    fragment.append(word);
+    cursor = match.index + match[0].length;
+  }
+  fragment.append(document.createTextNode(value.slice(cursor)));
+  if (fragment.textContent !== value) throw new Error("Quran text integrity mismatch");
+  element.replaceChildren(fragment);
+}
+
 function renderTranslationVerses(verses) {
   const fragment = document.createDocumentFragment();
 
@@ -392,7 +417,7 @@ function renderTranslationVerses(verses) {
     node.querySelector(".verse-number").textContent = verse.verse_number;
 
     // The Arabic string is inserted as plain text, without normalization or transformation.
-    node.querySelector(".arabic-text").textContent = verse.text_uthmani;
+    renderQuranSourceText(node.querySelector(".arabic-text"), verse.text_uthmani);
 
     // Quran.com translation markup is preserved exactly as returned by the official resource.
     const translation = verse.translations?.find((item) => item.resource_id === CHECHEN_TRANSLATION_ID);
@@ -568,7 +593,7 @@ function renderArabicPage(verses, pageNumber, direction = 0) {
     // The decorative number is a separate element, never part of the Quran string.
     const sourceText = document.createElement("span");
     sourceText.className = "mushaf-ayah-text";
-    sourceText.textContent = verse.text_uthmani;
+    renderQuranSourceText(sourceText, verse.text_uthmani);
 
     const marker = document.createElement("span");
     marker.className = "mushaf-ayah-marker";
@@ -838,7 +863,7 @@ function renderNotes() {
       arabic.className = "note-card-arabic";
       arabic.lang = "ar";
       arabic.dir = "rtl";
-      arabic.textContent = note.arabic;
+      renderQuranSourceText(arabic, note.arabic);
 
       const translation = document.createElement("p");
       translation.className = "note-card-translation";
@@ -1058,7 +1083,7 @@ async function openMushafTranslation(key) {
   elements.mushafTranslationNote.disabled = true;
   elements.mushafTranslationNote.setAttribute("aria-label", noteForVerse(key) ? "Изменить заметку" : "Добавить в заметки");
   elements.mushafTranslationKey.textContent = key;
-  elements.mushafTranslationArabic.textContent = verse.text_uthmani;
+  renderQuranSourceText(elements.mushafTranslationArabic, verse.text_uthmani);
   elements.mushafTranslationText.textContent = "Загрузка перевода…";
   elements.mushafTranslationFootnote.hidden = true;
   elements.mushafTranslationFootnote.replaceChildren();
@@ -1331,7 +1356,7 @@ elements.verses.addEventListener("click", (event) => {
   if (state.readingMode === "arabic") {
     if (state.suppressPageTap || state.pageTransitioning) return;
     if (event.target.closest(".mushaf-page-error")) {
-      if (!document.fonts?.check('400 28px "QuranUthmanicHafs"', BASMALA)) window.location.reload();
+      if (!document.fonts?.check('400 28px "QuranUthmanicHafs"', BASMALA) || !document.fonts?.check('400 28px "QuranUthmaniMarks"', "\u06DF\u06E3\u06EB")) window.location.reload();
       else showQuranPage(state.activePage);
       return;
     }
@@ -1498,7 +1523,8 @@ async function init() {
     // Wait for the Quran.com font before laying out any Quran text.
     if (!document.fonts) throw new Error("Quran font loading is unavailable");
     const loadedFonts = await document.fonts.load('400 28px "QuranUthmanicHafs"', BASMALA);
-    if (!loadedFonts.length || loadedFonts.some((font) => font.status !== "loaded")) {
+    const annotationFonts = await document.fonts.load('400 28px "QuranUthmaniMarks"', "\u06DF\u06E3\u06EB");
+    if (!loadedFonts.length || !annotationFonts.length || [...loadedFonts, ...annotationFonts].some((font) => font.status !== "loaded")) {
       throw new Error("Official Quran font failed to load");
     }
     await loadChapters();

@@ -1842,3 +1842,24 @@ body.arabic-reading-mode:not(.library-mode) .mushaf-page *,
   body:not(.arabic-reading-mode):not(.library-mode) .topbar,
   body:not(.arabic-reading-mode):not(.library-mode) .bottom-nav { transition: none; }
 }
+
+
+/* Only complete words with the three confirmed placeholder glyphs use Amiri Quran. */
+@font-face {
+  font-family: "QuranUthmaniMarks";
+  src: url("./fonts/AmiriQuran-Regular.ttf") format("truetype");
+  font-style: normal;
+  font-weight: 400;
+  font-display: block;
+}
+.quran-annotation-word {
+  display: inline;
+  font-family: "QuranUthmaniMarks", serif;
+  font-size: inherit;
+  font-weight: 400;
+  font-style: normal;
+  font-synthesis: none;
+  letter-spacing: normal;
+  word-spacing: normal;
+  line-height: inherit;
+}
