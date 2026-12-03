@@ -1,5 +1,5 @@
 const CHECHEN_TRANSLATION_ID = 106;
-const CURRENT_APP_VERSION = "2026.12.03.10";
+const CURRENT_APP_VERSION = "2026.12.03.11";
 const LAST_SEEN_VERSION_KEY = "quran-chechen-last-seen-version";
 const BASMALA = "بِسْمِ ٱللَّهِ ٱلرَّحْمَـٰنِ ٱلرَّحِيمِ";
 const NOTES_STORAGE_KEY = "quran-chechen-notes-v1";
@@ -325,7 +325,7 @@ function renderChapterList(query = "") {
     arabic.className = "surah-arabic";
     arabic.lang = "ar";
     arabic.dir = "rtl";
-    arabic.textContent = chapter.name_arabic;
+    arabic.textContent = surahDisplayName(chapter);
 
     button.append(index, info, arabic);
     button.addEventListener("click", () => navigateToChapter(chapter.id));
@@ -447,10 +447,17 @@ function verseChapterId(verse) {
   return verse.chapter_id || Number(String(verse.verse_key || "").split(":")[0]);
 }
 
+// Display-only chapter titles from https://api.alquran.cloud/v1/surah (2026-12-03).
+// The original Quran.com chapter metadata and all verse files remain untouched.
+const SURAH_DISPLAY_NAMES = Object.freeze(["سُورَةُ ٱلْفَاتِحَةِ","سُورَةُ البَقَرَةِ","سُورَةُ آلِ عِمۡرَانَ","سُورَةُ النِّسَاءِ","سُورَةُ المَائـِدَةِ","سُورَةُ الأَنۡعَامِ","سُورَةُ الأَعۡرَافِ","سُورَةُ الأَنفَالِ","سُورَةُ التَّوۡبَةِ","سُورَةُ يُونُسَ","سُورَةُ هُودٍ","سُورَةُ يُوسُفَ","سُورَةُ الرَّعۡدِ","سُورَةُ إِبۡرَاهِيمَ","سُورَةُ الحِجۡرِ","سُورَةُ النَّحۡلِ","سُورَةُ الإِسۡرَاءِ","سُورَةُ الكَهۡفِ","سُورَةُ مَرۡيَمَ","سُورَةُ طه","سُورَةُ الأَنبِيَاءِ","سُورَةُ الحَجِّ","سُورَةُ المُؤۡمِنُونَ","سُورَةُ النُّورِ","سُورَةُ الفُرۡقَانِ","سُورَةُ الشُّعَرَاءِ","سُورَةُ النَّمۡلِ","سُورَةُ القَصَصِ","سُورَةُ العَنكَبُوتِ","سُورَةُ الرُّومِ","سُورَةُ لُقۡمَانَ","سُورَةُ السَّجۡدَةِ","سُورَةُ الأَحۡزَابِ","سُورَةُ سَبَإٍ","سُورَةُ فَاطِرٍ","سُورَةُ يسٓ","سُورَةُ الصَّافَّاتِ","سُورَةُ صٓ","سُورَةُ الزُّمَرِ","سُورَةُ غَافِرٍ","سُورَةُ فُصِّلَتۡ","سُورَةُ الشُّورَىٰ","سُورَةُ الزُّخۡرُفِ","سُورَةُ الدُّخَانِ","سُورَةُ الجَاثِيَةِ","سُورَةُ الأَحۡقَافِ","سُورَةُ مُحَمَّدٍ","سُورَةُ الفَتۡحِ","سُورَةُ الحُجُرَاتِ","سُورَةُ قٓ","سُورَةُ الذَّارِيَاتِ","سُورَةُ الطُّورِ","سُورَةُ النَّجۡمِ","سُورَةُ القَمَرِ","سُورَةُ الرَّحۡمَٰن","سُورَةُ الوَاقِعَةِ","سُورَةُ الحَدِيدِ","سُورَةُ المُجَادلَةِ","سُورَةُ الحَشۡرِ","سُورَةُ المُمۡتَحنَةِ","سُورَةُ الصَّفِّ","سُورَةُ الجُمُعَةِ","سُورَةُ المُنَافِقُونَ","سُورَةُ التَّغَابُنِ","سُورَةُ الطَّلَاقِ","سُورَةُ التَّحۡرِيمِ","سُورَةُ المُلۡكِ","سُورَةُ القَلَمِ","سُورَةُ الحَاقَّةِ","سُورَةُ المَعَارِجِ","سُورَةُ نُوحٍ","سُورَةُ الجِنِّ","سُورَةُ المُزَّمِّلِ","سُورَةُ المُدَّثِّرِ","سُورَةُ القِيَامَةِ","سُورَةُ الإِنسَانِ","سُورَةُ المُرۡسَلَاتِ","سُورَةُ النَّبَإِ","سُورَةُ النَّازِعَاتِ","سُورَةُ عَبَسَ","سُورَةُ التَّكۡوِيرِ","سُورَةُ الانفِطَارِ","سُورَةُ المُطَفِّفِينَ","سُورَةُ الانشِقَاقِ","سُورَةُ البُرُوجِ","سُورَةُ الطَّارِقِ","سُورَةُ الأَعۡلَىٰ","سُورَةُ الغَاشِيَةِ","سُورَةُ الفَجۡرِ","سُورَةُ البَلَدِ","سُورَةُ الشَّمۡسِ","سُورَةُ اللَّيۡلِ","سُورَةُ الضُّحَىٰ","سُورَةُ الشَّرۡحِ","سُورَةُ التِّينِ","سُورَةُ العَلَقِ","سُورَةُ القَدۡرِ","سُورَةُ البَيِّنَةِ","سُورَةُ الزَّلۡزَلَةِ","سُورَةُ العَادِيَاتِ","سُورَةُ القَارِعَةِ","سُورَةُ التَّكَاثُرِ","سُورَةُ العَصۡرِ","سُورَةُ الهُمَزَةِ","سُورَةُ الفِيلِ","سُورَةُ قُرَيۡشٍ","سُورَةُ المَاعُونِ","سُورَةُ الكَوۡثَرِ","سُورَةُ الكَافِرُونَ","سُورَةُ النَّصۡرِ","سُورَةُ المَسَدِ","سُورَةُ الإِخۡلَاصِ","سُورَةُ الفَلَقِ","سُورَةُ النَّاسِ"]);
+function surahDisplayName(chapter) {
+  return SURAH_DISPLAY_NAMES[chapter?.id - 1] || chapter?.name_arabic || "";
+}
+
 function chapterLabel(chapterId) {
   const chapter = state.chapters.find((item) => item.id === chapterId);
   if (!chapter) return `Сура ${chapterId}`;
-  return `${chapter.name_simple || `Сура ${chapterId}`}  ${chapter.name_arabic}`;
+  return surahDisplayName(chapter);
 }
 
 function appendSurahOpening(container, chapterId) {
@@ -460,7 +467,7 @@ function appendSurahOpening(container, chapterId) {
   const title = document.createElement("p");
   title.lang = "ar";
   title.dir = "rtl";
-  title.textContent = chapter?.name_arabic || "";
+  title.textContent = surahDisplayName(chapter);
   opening.append(title);
   if (chapterId !== 1 && chapterId !== 9) {
     const basmala = document.createElement("p");
@@ -581,7 +588,7 @@ async function showQuranPage(pageNumber, direction = 0) {
     if (state.readingMode !== "arabic") return;
     state.activePage = nextPage;
     localStorage.setItem(LAST_PAGE_STORAGE_KEY, String(nextPage));
-    document.title = `Страница ${nextPage} — Къуръан`;
+    document.title = `Страница ${nextPage}`;
     const firstChapterId = verseChapterId(verses[0]);
     if (firstChapterId) {
       state.activeChapter = firstChapterId;
@@ -734,21 +741,21 @@ function setActiveView(view) {
     if (state.readingMode === "arabic") setMushafChrome(true, { autoHide: false });
     closeMenu();
     renderNotes();
-    document.title = "Заметки — Къуръан";
+    document.title = "Заметки";
     window.scrollTo({ top: 0, behavior: "smooth" });
   } else if (view === "bookmarks") {
     if (state.readingMode === "arabic") setMushafChrome(true, { autoHide: false });
     closeMenu();
     renderBookmarks();
-    document.title = "Закладки — Къуръан";
+    document.title = "Закладки";
     window.scrollTo({ top: 0, behavior: "smooth" });
   } else {
     if (state.readingMode === "arabic") {
-      document.title = `Страница ${state.activePage} — Къуръан`;
+      document.title = `Страница ${state.activePage}`;
       setMushafChrome(true);
     } else {
       const chapter = state.chapters.find((item) => item.id === state.activeChapter);
-      if (chapter) document.title = `${chapter.name_arabic} — Къуръан`;
+      if (chapter) document.title = surahDisplayName(chapter);
     }
   }
 }
@@ -1070,11 +1077,11 @@ async function showChapter(chapterId) {
 
   state.activeChapter = chapterId;
   renderChapterList(elements.search.value);
-  elements.title.textContent = chapter.name_arabic;
+  elements.title.textContent = surahDisplayName(chapter);
   elements.meta.textContent = `Сура ${chapter.id} · ${chapter.verses_count} аятов`;
   elements.basmala.textContent = BASMALA;
   elements.basmala.hidden = chapterId === 1 || chapterId === 9;
-  document.title = `${chapter.name_arabic} — Къуръан`;
+  document.title = surahDisplayName(chapter);
   setLoading();
 
   if (state.requestController) state.requestController.abort();

@@ -1358,3 +1358,98 @@ body.arabic-reading-mode:not(.library-mode) .mushaf-page-text {
   }
   body.arabic-reading-mode:not(.library-mode) .mushaf-page-text { overflow: visible; }
 }
+
+
+/* Gold UI accents; source Quran text, translations and footnotes are not edited. */
+:root { --reader-gold: #d9b66f; --reader-gold-text: #e8c986; }
+body.arabic-reading-mode.mushaf-chrome-visible:not(.library-mode) .topbar {
+  background: #000;
+  border-bottom: 1px solid #2c2518;
+}
+body.arabic-reading-mode:not(.library-mode):not(.mushaf-chrome-visible) .topbar {
+  visibility: hidden;
+}
+.mushaf-page-header > span:last-child {
+  color: var(--reader-gold-text);
+  font-family: "Geeza Pro", "Noto Naskh Arabic", serif;
+  line-height: 1.65;
+  direction: rtl;
+  padding: .08em .65em;
+}
+.mushaf-surah-opening > p:first-child {
+  position: relative;
+  width: 100%;
+  border: 0.5px solid var(--reader-gold);
+  border-radius: 3px;
+  padding: .12em 2.2em;
+  color: var(--reader-gold-text);
+  line-height: 1.6;
+  background: linear-gradient(90deg, transparent, rgba(217,182,111,.045), transparent);
+}
+.mushaf-surah-opening > p:first-child::before,
+.mushaf-surah-opening > p:first-child::after,
+.surah-hero h2::before,
+.surah-hero h2::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  width: .62em;
+  height: .62em;
+  border: .5px solid var(--reader-gold);
+  border-radius: 20%;
+  transform: translateY(-50%) rotate(45deg);
+  box-shadow: 0 0 0 .11em #000, 0 0 0 calc(.11em + .5px) var(--reader-gold);
+  pointer-events: none;
+}
+.mushaf-surah-opening > p:first-child::before,
+.surah-hero h2::before { left: .65em; }
+.mushaf-surah-opening > p:first-child::after,
+.surah-hero h2::after { right: .65em; }
+.surah-arabic { color: var(--reader-gold-text); line-height: 1.75; }
+.surah-hero {
+  border-color: var(--reader-gold);
+  box-shadow: none;
+}
+.surah-hero > div:first-child { flex: 1; min-width: 0; }
+.surah-hero h2 {
+  position: relative;
+  color: var(--reader-gold-text);
+  border: .5px solid var(--reader-gold);
+  border-radius: 4px;
+  padding: .12em 1.65em;
+  line-height: 1.65;
+  font-size: clamp(24px, 6vw, 38px);
+  text-align: center;
+}
+.basmala:not([hidden]) {
+  border: .5px solid var(--reader-gold);
+  border-radius: 12px;
+  width: fit-content;
+  max-width: 100%;
+  padding: .1em .65em;
+  margin-inline: auto;
+}
+.verse-card { border: .5px solid var(--reader-gold); }
+.verse-number,
+.note-action,
+.russian-translation-action {
+  border-color: var(--reader-gold);
+  color: var(--reader-gold-text);
+}
+.note-action span:first-child { color: var(--reader-gold-text); }
+.note-action:hover,
+.note-action:focus-visible { color: var(--reader-gold-text); border-color: var(--reader-gold); }
+.verse-card.has-note .note-action span:first-child { color: #000; }
+.verse-card.has-note { border-left-color: var(--note-color, #ffe85a); }
+.chechen-text sup[foot_note] {
+  border-color: var(--reader-gold);
+  color: var(--reader-gold-text);
+  background: #14110c;
+}
+.chechen-text sup[foot_note]:hover,
+.chechen-text sup[foot_note]:focus-visible,
+.chechen-text sup[foot_note][aria-expanded="true"] { background: var(--reader-gold); color: #000; }
+.footnote-popover, .footnote-close, .russian-dialog { border-color: var(--reader-gold); }
+.footnote-popover::before, .footnote-close { color: var(--reader-gold-text); }
+.divider::before, .divider::after { background: color-mix(in srgb, var(--reader-gold) 45%, transparent); }
+.divider span { background: var(--reader-gold); }
