@@ -42,6 +42,20 @@ async function fetchPages(path, params, key) {
 await mkdir("data/chapters", { recursive: true });
 await mkdir("data/pages", { recursive: true });
 await mkdir("data/footnotes", { recursive: true });
+await mkdir("data/russian", { recursive: true });
+
+const translationResources = await fetchJson("/resources/translations", { language: "ru" });
+const russianResources = Array.isArray(translationResources.translations)
+  ? translationResources.translations
+  : [];
+const kulievResource = russianResources.find((resource) => {
+  return /kuliev|кулиев/i.test(JSON.stringify(resource));
+});
+const RUSSIAN_TRANSLATION_ID = kulievResource?.id ?? kulievResource?.resource_id;
+if (!RUSSIAN_TRANSLATION_ID) {
+  throw new Error("Elmir Kuliev Russian translation was not found in Quran.com resources");
+}
+process.stdout.write(`Using Elmir Kuliev Russian translation resource ${RUSSIAN_TRANSLATION_ID}.\n`);
 
 const chapterData = await fetchJson("/chapters", { language: "ce" });
 const chapters = chapterData.chapters;
@@ -68,12 +82,20 @@ for (const chapter of chapters) {
         chapter_number: chapter.id,
       }, "translations");
 
+  const russianTranslations = await fetchPages(`/quran/translations/${RUSSIAN_TRANSLATION_ID}`, {
+    chapter_number: chapter.id,
+  }, "translations");
+
   if (arabic.length !== chapter.verses_count) {
     throw new Error(`Chapter ${chapter.id}: expected ${chapter.verses_count} verses, received ${arabic.length}`);
   }
 
   if (chapter.id !== 7 && translations.length !== chapter.verses_count) {
     throw new Error(`Chapter ${chapter.id}: expected ${chapter.verses_count} translations, received ${translations.length}`);
+  }
+
+  if (russianTranslations.length !== chapter.verses_count) {
+    throw new Error(`Chapter ${chapter.id}: expected ${chapter.verses_count} Russian translations, received ${russianTranslations.length}`);
   }
 
   const verses = arabic.map((verse, index) => {
@@ -92,6 +114,12 @@ for (const chapter of chapters) {
   });
 
   await writeFile(`data/chapters/${chapter.id}.json`, JSON.stringify(verses));
+  await writeFile(`data/russian/${chapter.id}.json`, JSON.stringify(
+    russianTranslations.map((translation, index) => ({
+      verse_key: arabic[index].verse_key,
+      text: translation.text,
+    })),
+  ));
 
   for (const verse of arabic) {
     const page = verse.page_number;
@@ -116,4 +144,4 @@ for (const id of [...footnoteIds].sort((a, b) => Number(a) - Number(b))) {
   }
 }
 
-process.stdout.write(`Cached 114 chapters (Chechen translation unavailable for chapter 7), 604 pages, and ${footnoteIds.size} footnotes.\n`);
+process.stdout.write(`Cached 114 chapters, 6,236 Russian translations by Elmir Kuliev, 604 pages, and ${footnoteIds.size} Chechen footnotes.\n`);

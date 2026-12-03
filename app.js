@@ -9,6 +9,7 @@ const state = {
   chapters: [],
   activeChapter: 1,
   chapterCache: new Map(),
+  russianTranslationCache: new Map(),
   pageCache: new Map(),
   pageRequests: new Map(),
   footnoteCache: new Map(),
@@ -62,6 +63,10 @@ const elements = {
   mushafPageCounter: document.querySelector("#mushafPageCounter"),
   previousPage: document.querySelector("#previousPage"),
   nextPage: document.querySelector("#nextPage"),
+  russianDialog: document.querySelector("#russianDialog"),
+  russianDialogClose: document.querySelector("#russianDialogClose"),
+  russianVerseKey: document.querySelector("#russianVerseKey"),
+  russianTranslationText: document.querySelector("#russianTranslationText"),
 };
 
 let mushafChromeTimer;
@@ -264,6 +269,10 @@ function renderTranslationVerses(verses) {
       }
     }
 
+    const russianButton = node.querySelector(".russian-translation-action");
+    russianButton.dataset.verseKey = verseKey;
+    russianButton.setAttribute("aria-label", `Показать русский перевод аята ${verseKey}`);
+
     fragment.append(node);
   });
 
@@ -272,6 +281,43 @@ function renderTranslationVerses(verses) {
   enhanceFootnoteMarkers();
 
   scrollToPendingVerse();
+}
+
+async function fetchRussianChapter(chapterId) {
+  if (state.russianTranslationCache.has(chapterId)) {
+    return state.russianTranslationCache.get(chapterId);
+  }
+
+  const translations = await fetchJson(localDataUrl(`./data/russian/${chapterId}.json`));
+  if (!Array.isArray(translations) || !translations.length) {
+    throw new Error(`Incomplete local Russian translation for chapter ${chapterId}`);
+  }
+  const byVerse = new Map(translations.map((translation) => [translation.verse_key, translation.text]));
+  state.russianTranslationCache.set(chapterId, byVerse);
+  return byVerse;
+}
+
+async function openRussianTranslation(verseKey) {
+  const chapterId = Number(verseKey.split(":")[0]);
+  elements.russianVerseKey.textContent = verseKey;
+  elements.russianTranslationText.className = "russian-translation-text loading";
+  elements.russianTranslationText.textContent = "Загрузка перевода…";
+  if (!elements.russianDialog.open) elements.russianDialog.showModal();
+
+  try {
+    const translations = await fetchRussianChapter(chapterId);
+    const text = translations.get(verseKey);
+    if (!text) throw new Error(`Russian translation is unavailable for ${verseKey}`);
+    elements.russianTranslationText.className = "russian-translation-text";
+    elements.russianTranslationText.innerHTML = text;
+  } catch {
+    elements.russianTranslationText.className = "russian-translation-text error";
+    elements.russianTranslationText.textContent = "Русский перевод временно недоступен.";
+  }
+}
+
+function closeRussianTranslation() {
+  if (elements.russianDialog.open) elements.russianDialog.close();
 }
 
 function toArabicIndic(number) {
@@ -867,6 +913,10 @@ elements.deleteNote.addEventListener("click", deleteCurrentNote);
 elements.noteDialog.addEventListener("click", (event) => {
   if (event.target === elements.noteDialog) closeNoteDialog();
 });
+elements.russianDialogClose.addEventListener("click", closeRussianTranslation);
+elements.russianDialog.addEventListener("click", (event) => {
+  if (event.target === elements.russianDialog) closeRussianTranslation();
+});
 elements.verses.addEventListener("click", (event) => {
   if (state.readingMode === "arabic") {
     if (state.suppressPageTap) return;
@@ -877,6 +927,11 @@ elements.verses.addEventListener("click", (event) => {
   const noteButton = event.target.closest(".note-action");
   if (noteButton) {
     openNoteDialog(noteButton.dataset.verseKey);
+    return;
+  }
+  const russianButton = event.target.closest(".russian-translation-action");
+  if (russianButton) {
+    openRussianTranslation(russianButton.dataset.verseKey);
     return;
   }
   const marker = event.target.closest("sup[foot_note]");
@@ -954,6 +1009,7 @@ document.addEventListener("keydown", (event) => {
     closeFootnote({ restoreFocus: true });
     closeReaderOptions({ restoreFocus: true });
     if (elements.noteDialog.open) closeNoteDialog();
+    if (elements.russianDialog.open) closeRussianTranslation();
   }
   if (state.readingMode === "arabic" && event.key === "ArrowRight") turnPage(1);
   if (state.readingMode === "arabic" && event.key === "ArrowLeft") turnPage(-1);
@@ -982,7 +1038,7 @@ async function init() {
     elements.list.innerHTML = '<p class="empty-list">Список сур недоступен</p>';
     elements.verses.replaceChildren();
     elements.status.className = "reader-status error";
-    elements.status.textContent = "Не удалось соединиться с Quran.com. Обновите страницу позднее.";
+    elements.status.textContent = "Не удалось загрузить локальные данные Корана. Обновите страницу позднее.";
   }
 }
 

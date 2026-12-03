@@ -6,7 +6,7 @@
     <meta name="theme-color" content="#000000" />
     <meta name="description" content="Арабский текст Корана и чеченский перевод Магомеда Магомедова из Quran.com." />
     <title>Къуръан — чеченский перевод</title>
-    <link rel="stylesheet" href="./styles.css?v=20261203-1" />
+    <link rel="stylesheet" href="./styles.css?v=20261203-2" />
   </head>
   <body>
     <div class="app-shell">
@@ -134,8 +134,23 @@
         <div class="divider" aria-hidden="true"><span></span></div>
         <p class="chechen-text" lang="ce"></p>
         <p class="saved-note-preview" hidden></p>
+        <button class="russian-translation-action" type="button" title="Русский перевод Эльмира Кулиева">Р</button>
       </article>
     </template>
+
+    <dialog class="russian-dialog" id="russianDialog">
+      <div class="russian-dialog-content">
+        <header class="russian-dialog-head">
+          <div>
+            <p class="eyebrow">Аят <span id="russianVerseKey"></span></p>
+            <h2>Русский перевод</h2>
+          </div>
+          <button class="dialog-close" type="button" id="russianDialogClose" aria-label="Закрыть">×</button>
+        </header>
+        <div class="russian-translation-text" id="russianTranslationText" lang="ru"></div>
+        <p class="russian-translation-credit">Перевод Эльмира Кулиева</p>
+      </div>
+    </dialog>
 
     <dialog class="note-dialog" id="noteDialog">
       <form method="dialog" id="noteForm">
@@ -166,6 +181,6 @@
       </form>
     </dialog>
 
-    <script src="./app.js?v=20261203-1" defer></script>
+    <script src="./app.js?v=20261203-2" defer></script>
   </body>
 </html>
