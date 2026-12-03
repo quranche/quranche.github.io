@@ -1,6 +1,7 @@
 const CHECHEN_TRANSLATION_ID = 106;
-const CURRENT_APP_VERSION = "2026.12.03.19";
+const CURRENT_APP_VERSION = "2026.12.03.20";
 const LAST_SEEN_VERSION_KEY = "quran-chechen-last-seen-version";
+const ACCEPTED_UPDATE_KEY = "quran-chechen-accepted-update-v2";
 const BASMALA = "بِسْمِ ٱللَّهِ ٱلرَّحْمَـٰنِ ٱلرَّحِيمِ";
 const NOTES_STORAGE_KEY = "quran-chechen-notes-v1";
 const BOOKMARKS_STORAGE_KEY = "quran-chechen-page-bookmarks-v1";
@@ -226,6 +227,30 @@ function showUpdateDialog(manifest) {
   if (!elements.updateDialog.open) elements.updateDialog.showModal();
 }
 
+function compareAppVersions(a, b) {
+  const valid = /^\d+(?:\.\d+){3}$/;
+  if (!valid.test(a) || !valid.test(b)) return null;
+  const left = a.split(".").map(Number), right = b.split(".").map(Number);
+  for (let i = 0; i < 4; i += 1) {
+    if (left[i] !== right[i]) return left[i] > right[i] ? 1 : -1;
+  }
+  return 0;
+}
+
+async function reloadAppVersion(version) {
+  try {
+    if ("caches" in window) {
+      const cacheNames = await caches.keys();
+      await Promise.all(cacheNames.map((name) => caches.delete(name)));
+    }
+  } catch {}
+  const url = new URL("./index.html", window.location.href);
+  url.hash = window.location.hash;
+  url.searchParams.set("v", version);
+  url.searchParams.set("refresh", Date.now());
+  window.location.replace(url.href);
+}
+
 async function checkForUpdates() {
   try {
     const url = new URL("./version.json", window.location.href);
@@ -233,28 +258,37 @@ async function checkForUpdates() {
     const response = await fetch(url, { cache: "no-store", headers: { Accept: "application/json" } });
     if (!response.ok) return;
     const manifest = await response.json();
-    const lastSeen = localStorage.getItem(LAST_SEEN_VERSION_KEY);
-    if (manifest.version !== CURRENT_APP_VERSION || lastSeen !== CURRENT_APP_VERSION) {
-      showUpdateDialog(manifest);
+    const comparison = compareAppVersions(manifest.version, CURRENT_APP_VERSION);
+    if (comparison === null) return;
+    if (comparison <= 0) {
+      // Running version is authoritative; never prompt to install it or downgrade it.
+      localStorage.setItem(LAST_SEEN_VERSION_KEY, CURRENT_APP_VERSION);
+      const accepted = localStorage.getItem(ACCEPTED_UPDATE_KEY);
+      if (accepted && compareAppVersions(accepted, CURRENT_APP_VERSION) <= 0) {
+        localStorage.removeItem(ACCEPTED_UPDATE_KEY);
+      }
+      return;
     }
+    const accepted = localStorage.getItem(ACCEPTED_UPDATE_KEY) || localStorage.getItem(LAST_SEEN_VERSION_KEY);
+    if (accepted === manifest.version) {
+      // Already accepted: silently retry once from an old entry URL, without a dialog loop.
+      const currentUrl = new URL(window.location.href);
+      if (currentUrl.searchParams.get("v") !== manifest.version) await reloadAppVersion(manifest.version);
+      return;
+    }
+    showUpdateDialog(manifest);
   } catch {}
 }
 
 async function applyAppUpdate() {
+  if (compareAppVersions(pendingAppVersion, CURRENT_APP_VERSION) !== 1) {
+    elements.updateDialog.close();
+    return;
+  }
   elements.updateAppButton.disabled = true;
   elements.updateAppButton.textContent = "Обновление…";
-  localStorage.setItem(LAST_SEEN_VERSION_KEY, pendingAppVersion);
-  try {
-    if ("caches" in window) {
-      const cacheNames = await caches.keys();
-      await Promise.all(cacheNames.map((name) => caches.delete(name)));
-    }
-  } finally {
-    const url = new URL(window.location.href);
-    url.searchParams.set("v", pendingAppVersion);
-    url.searchParams.set("refresh", Date.now());
-    window.location.replace(url.href);
-  }
+  localStorage.setItem(ACCEPTED_UPDATE_KEY, pendingAppVersion);
+  await reloadAppVersion(pendingAppVersion);
 }
 
 async function loadChapters() {
@@ -614,9 +648,20 @@ function renderArabicPage(verses, pageNumber, direction = 0) {
   fitMushafText(text);
   text.scrollTop = 0;
   if (direction) page.classList.add(direction > 0 ? "turn-in-from-left" : "turn-in-from-right");
-  if (window.matchMedia("(orientation: landscape)").matches) {
-    window.scrollTo({ top: 0, behavior: "instant" });
-  }
+  resetQuranScroll();
+  requestAnimationFrame(() => {
+    if (page.isConnected && state.readingMode === "arabic" && state.activeView === "reader") resetQuranScroll();
+  });
+}
+
+function resetQuranScroll() {
+  if (state.readingMode !== "arabic" || state.activeView !== "reader") return;
+  window.scrollTo({ top: 0, left: 0, behavior: "instant" });
+  if (document.scrollingElement) document.scrollingElement.scrollTop = 0;
+  document.documentElement.scrollTop = 0;
+  document.body.scrollTop = 0;
+  elements.reader.scrollTop = 0;
+  elements.verses.scrollTop = 0;
 }
 
 async function showQuranPage(pageNumber, direction = 0) {
@@ -664,6 +709,7 @@ function scrollToPendingVerse() {
     const target = elements.verses.querySelector(`[data-verse-key="${state.pendingVerseKey}"]`);
     if (target) {
       requestAnimationFrame(() => {
+        if (!target.isConnected || state.readingMode !== "translation" || state.activeView !== "reader") return;
         target.scrollIntoView({ behavior: "instant", block: "start" });
         updateBookmarkIndicators();
       });
@@ -706,6 +752,8 @@ function updateReaderViewport() {
   const viewport = document.querySelector('meta[name="viewport"]');
   const base = "width=device-width, initial-scale=1.0, viewport-fit=cover";
   const fullPage = state.readingMode === "arabic" && state.activeView === "reader";
+  document.documentElement.classList.toggle("quran-full-page", fullPage);
+  if (fullPage && "scrollRestoration" in history) history.scrollRestoration = "manual";
   if (viewport) {
     const next = fullPage ? base + ", maximum-scale=1.0, user-scalable=no" : base;
     if (viewport.content !== next) viewport.content = next;
@@ -733,6 +781,9 @@ function setReadingMode(mode) {
   localStorage.setItem(READING_MODE_STORAGE_KEY, mode);
   updateReadingModeControls();
   if (mode === "arabic") {
+    state.requestController?.abort();
+    state.pendingVerseKey = null;
+    resetQuranScroll();
     const chapterPage = state.activePageChapterId === state.activeChapter
       ? state.activePage
       : state.currentVerses[0]?.page_number || state.activePage;
@@ -1223,15 +1274,16 @@ async function showChapter(chapterId) {
 
   if (state.requestController) state.requestController.abort();
   state.requestController = new AbortController();
+  const controller = state.requestController;
 
   try {
-    const verses = await fetchChapterVerses(chapterId, state.requestController.signal);
-    if (chapterId !== state.activeChapter) return;
+    const verses = await fetchChapterVerses(chapterId, controller.signal);
+    if (controller.signal.aborted || state.requestController !== controller || chapterId !== state.activeChapter) return;
     const restoreVerse = state.pendingVerseKey && state.readingMode === "translation";
     renderVerses(verses);
-    if (!restoreVerse) document.querySelector("#reader").scrollIntoView({ behavior: "instant", block: "start" });
+    if (!restoreVerse && state.readingMode === "translation") document.querySelector("#reader").scrollIntoView({ behavior: "instant", block: "start" });
   } catch (error) {
-    if (error.name === "AbortError") return;
+    if (error.name === "AbortError" || controller.signal.aborted || state.requestController !== controller) return;
     elements.verses.replaceChildren();
     elements.verses.setAttribute("aria-busy", "false");
     elements.status.className = "reader-status error";

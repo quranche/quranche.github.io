@@ -1863,3 +1863,12 @@ body.arabic-reading-mode:not(.library-mode) .mushaf-page *,
   word-spacing: normal;
   line-height: inherit;
 }
+
+
+/* Prevent the translation document scroll offset from clipping full Quran pages. */
+html.quran-full-page { scroll-behavior: auto; overflow-anchor: none; }
+html.quran-full-page body { overflow-anchor: none; }
+@media (orientation: portrait) {
+  html.quran-full-page { overflow: hidden; overscroll-behavior: none; }
+  html.quran-full-page body { overflow: hidden; }
+}
