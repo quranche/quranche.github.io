@@ -1,5 +1,5 @@
 const CHECHEN_TRANSLATION_ID = 106;
-const CURRENT_APP_VERSION = "2026.12.03.20";
+const CURRENT_APP_VERSION = "2026.12.03.21";
 const LAST_SEEN_VERSION_KEY = "quran-chechen-last-seen-version";
 const ACCEPTED_UPDATE_KEY = "quran-chechen-accepted-update-v2";
 const BASMALA = "بِسْمِ ٱللَّهِ ٱلرَّحْمَـٰنِ ٱلرَّحِيمِ";
@@ -35,7 +35,6 @@ const state = {
 
 const elements = {
   list: document.querySelector("#surahList"),
-  search: document.querySelector("#surahSearch"),
   verses: document.querySelector("#verses"),
   title: document.querySelector("#surahTitle"),
   meta: document.querySelector("#surahMeta"),
@@ -159,7 +158,8 @@ function currentReadingBookmark() {
   }
   const cards = elements.verses.querySelectorAll(".verse-card[data-verse-key]");
   if (!cards.length) return null;
-  const top = document.querySelector(".topbar").getBoundingClientRect().bottom + 8;
+  const topbar = document.querySelector(".topbar");
+  const top = topbar.offsetHeight + 8;
   const card = Array.from(cards).find((item) => item.getBoundingClientRect().bottom > top) || cards[cards.length - 1];
   const verseKey = card.dataset.verseKey;
   return { mode: "translation", verseKey };
@@ -689,7 +689,7 @@ async function showQuranPage(pageNumber, direction = 0) {
     updateBookmarkIndicators();
     renderArabicPage(verses, nextPage, direction);
     prefetchAdjacentPages(nextPage);
-    renderChapterList(elements.search.value);
+    renderChapterList();
   } catch (error) {
     if (error.name !== "AbortError" && state.readingMode === "arabic") {
       // Keep the current page visible if a swipe request fails.
@@ -1035,7 +1035,7 @@ function openNoteDialog(verseKey, suppliedNote = null, suppliedVerse = null) {
   const radio = elements.noteForm.querySelector(`input[name="noteColor"][value="${color}"]`);
   if (radio) radio.checked = true;
   elements.noteDialog.showModal();
-  requestAnimationFrame(() => elements.noteText.focus());
+  elements.noteDialogClose.focus({ preventScroll: true });
 }
 
 function closeNoteDialog() {
@@ -1114,7 +1114,10 @@ function isTranslationReader() {
 
 function setTranslationChrome(visible) {
   document.body.classList.toggle("translation-chrome-hidden", !visible && isTranslationReader());
-  if (visible) translationTouch = null;
+  if (visible) {
+    translationTouch = null;
+    if (isTranslationReader()) updateBookmarkIndicators();
+  }
 }
 
 function noteFromMushafTranslation() {
@@ -1264,7 +1267,7 @@ async function showChapter(chapterId) {
   if (!chapter) return;
 
   state.activeChapter = chapterId;
-  renderChapterList(elements.search.value);
+  renderChapterList();
   elements.title.textContent = surahDisplayName(chapter);
   elements.meta.textContent = `Сура ${chapter.id} · ${chapter.verses_count} аятов`;
   elements.basmala.textContent = BASMALA;
@@ -1320,7 +1323,6 @@ function closeMenu() {
   if (wasOpen && state.readingMode === "arabic" && state.activeView === "reader") setMushafChrome(true);
 }
 
-elements.search.addEventListener("input", (event) => renderChapterList(event.target.value));
 elements.fontSize.addEventListener("input", (event) => {
   document.documentElement.style.setProperty("--arabic-size", `${event.target.value}px`);
 });

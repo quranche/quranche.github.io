@@ -1872,3 +1872,83 @@ html.quran-full-page body { overflow-anchor: none; }
   html.quran-full-page { overflow: hidden; overscroll-behavior: none; }
   html.quran-full-page body { overflow: hidden; }
 }
+
+
+/* Compact centered note editor; no changes to saved notes or Quran data. */
+.note-dialog {
+  position: fixed;
+  inset: 0;
+  margin: auto;
+  width: min(340px, calc(100vw - 36px));
+  max-height: calc(100dvh - 40px);
+  border: .5px solid var(--reader-gold);
+  border-radius: 18px;
+  background: #101010;
+  overflow-y: auto;
+}
+.note-dialog form { padding: 18px; }
+.note-dialog-head { align-items: center; gap: 12px; }
+.note-dialog-head .eyebrow { font-size: 10px; color: var(--reader-gold-text); }
+.note-dialog-head h2 { margin: 4px 0 0; font-size: 19px; line-height: 1.25; }
+.note-dialog .dialog-close {
+  flex: 0 0 32px;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: .5px solid var(--reader-gold);
+  border-radius: 9px;
+  color: var(--reader-gold-text);
+  background: transparent;
+  font-size: 20px;
+}
+.note-dialog .color-picker {
+  margin: 16px 0 14px;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 11px;
+}
+.note-dialog .color-picker legend,
+.note-dialog .note-text-label { margin-bottom: 8px; font-size: 12px; }
+.note-dialog .color-picker label { margin: 0; }
+.note-dialog .color-picker span { width: 25px; height: 25px; border-width: 2px; }
+.note-dialog .color-picker input:checked + span { box-shadow: 0 0 0 1.5px var(--reader-gold); }
+.note-dialog #noteText {
+  display: block;
+  min-height: 84px;
+  height: 84px;
+  padding: 10px 11px;
+  border: .5px solid #6c5835;
+  border-radius: 10px;
+  font-size: 16px;
+  line-height: 1.4;
+}
+.note-dialog #noteText:focus { border-color: var(--reader-gold); }
+.note-dialog .note-dialog-actions { margin-top: 14px; gap: 8px; }
+.note-dialog .note-dialog-actions button { min-height: 38px; padding: 0 14px; border-radius: 9px; font-size: 13px; }
+.note-dialog .save-note { background: var(--reader-gold); color: #101010; }
+.note-dialog .delete-note { border: .5px solid #6c5835; background: transparent; color: #e8c986; }
+@media (prefers-reduced-motion: reduce) { .note-dialog[open] { animation: none; } }
+
+/* Keep the bookmark button's complete outline within the right toolbar slot. */
+.topbar .reader-page-actions { flex: 0 0 auto; overflow: visible; }
+.topbar .page-bookmark-button,
+body.arabic-reading-mode:not(.library-mode) .topbar .page-bookmark-button {
+  flex: 0 0 auto;
+  box-sizing: border-box;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border: 1px solid rgba(217,182,111,.65);
+  border-radius: 12px;
+  background: #101010;
+  color: var(--reader-gold-text);
+}
+.topbar .page-bookmark-button svg { display: block; width: 22px; height: 22px; flex-shrink: 0; }
+.topbar .page-bookmark-button[aria-pressed="true"] { border-color: var(--reader-gold); background: rgba(217,182,111,.18); }
+@media (max-width: 900px) {
+  .topbar > .topbar-actions { width: 40px; justify-content: center; overflow: visible; }
+  .topbar .font-control { display: none; }
+}
+.sidebar .sidebar-header { margin-bottom: 16px; }
+.sidebar .surah-list { padding-top: 0; }
