@@ -8,7 +8,7 @@
     <title>Коран — чеченский перевод</title>
     <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
     <link rel="preload" href="./fonts/UthmanicHafs1Ver18.woff2" as="font" type="font/woff2" crossorigin />
-    <link rel="stylesheet" href="./styles.css?v=20261203-15" />
+    <link rel="stylesheet" href="./styles.css?v=20261203-16" />
   </head>
   <body>
     <div class="app-shell">
@@ -17,8 +17,8 @@
           <span></span><span></span><span></span>
         </button>
         <div class="reading-mode-switch" role="group" aria-label="Режим чтения">
-          <button type="button" data-reading-mode="arabic" aria-pressed="false">Арабский</button>
-          <button type="button" data-reading-mode="translation" aria-pressed="false">Чеченский перевод</button>
+          <button type="button" data-reading-mode="arabic" aria-pressed="false">Quran</button>
+          <button type="button" data-reading-mode="translation" aria-pressed="false">Гочдар</button>
         </div>
         <div class="topbar-actions">
           <label class="font-control" title="Размер арабского текста">
@@ -147,16 +147,14 @@
       </article>
     </template>
 
-    <aside class="mushaf-actions" id="mushafActions" hidden aria-label="Действия с аятом">
-      <span class="mushaf-selected-key">Аят <span id="mushafSelectedKey"></span></span>
-      <button id="mushafNote" type="button">В заметки</button>
-      <button id="mushafCancel" type="button" aria-label="Снять выделение">×</button>
-    </aside>
     <dialog class="russian-dialog mushaf-translation-dialog" id="mushafTranslation" aria-label="Перевод аята">
       <div class="russian-dialog-content">
         <header class="russian-dialog-head">
           <div><p class="eyebrow">Аят <span id="mushafTranslationKey"></span></p><h2>Чеченский перевод</h2></div>
-          <button class="dialog-close" id="mushafTranslationClose" type="button" aria-label="Закрыть">×</button>
+          <div class="mushaf-popup-buttons">
+            <button class="dialog-close mushaf-popup-note" id="mushafTranslationNote" type="button" aria-label="Добавить в заметки">+</button>
+            <button class="dialog-close" id="mushafTranslationClose" type="button" aria-label="Закрыть">×</button>
+          </div>
         </header>
         <p class="mushaf-translation-arabic" id="mushafTranslationArabic" lang="ar" dir="rtl"></p>
         <div class="chechen-text" id="mushafTranslationText" lang="ce"></div>
@@ -221,6 +219,6 @@
       </form>
     </dialog>
 
-    <script src="./app.js?v=20261203-15" defer></script>
+    <script src="./app.js?v=20261203-16" defer></script>
   </body>
 </html>
