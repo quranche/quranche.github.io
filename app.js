@@ -1,5 +1,5 @@
 const CHECHEN_TRANSLATION_ID = 106;
-const CURRENT_APP_VERSION = "2026.12.03.11";
+const CURRENT_APP_VERSION = "2026.12.03.12";
 const LAST_SEEN_VERSION_KEY = "quran-chechen-last-seen-version";
 const BASMALA = "بِسْمِ ٱللَّهِ ٱلرَّحْمَـٰنِ ٱلرَّحِيمِ";
 const NOTES_STORAGE_KEY = "quran-chechen-notes-v1";
@@ -53,7 +53,6 @@ const elements = {
   bookmarksView: document.querySelector("#bookmarksView"),
   bookmarksList: document.querySelector("#bookmarksList"),
   bookmarksCount: document.querySelector("#bookmarksCount"),
-  bottomSearch: document.querySelector("#bottomSearch"),
   navItems: document.querySelectorAll("[data-view-target]"),
   noteDialog: document.querySelector("#noteDialog"),
   noteForm: document.querySelector("#noteForm"),
@@ -1148,11 +1147,6 @@ elements.navItems.forEach((button) => {
     const view = button.dataset.viewTarget;
     setActiveView(view);
   });
-});
-elements.bottomSearch.addEventListener("click", () => {
-  setActiveView("reader");
-  if (state.readingMode === "arabic" || window.matchMedia("(max-width: 900px)").matches) openMenu();
-  requestAnimationFrame(() => elements.search.focus());
 });
 elements.noteDialogClose.addEventListener("click", closeNoteDialog);
 elements.noteForm.addEventListener("submit", (event) => {
