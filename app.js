@@ -1,4 +1,3 @@
-const API_BASE = "https://api.quran.com/api/v4";
 const CHECHEN_TRANSLATION_ID = 106;
 const BASMALA = "بِسْمِ ٱللَّهِ ٱلرَّحْمَـٰنِ ٱلرَّحِيمِ";
 const NOTES_STORAGE_KEY = "quran-chechen-notes-v1";
@@ -108,12 +107,6 @@ function noteForVerse(verseKey) {
   return state.notes.find((note) => note.verseKey === verseKey);
 }
 
-function apiUrl(path, params = {}) {
-  const url = new URL(`${API_BASE}${path}`);
-  Object.entries(params).forEach(([key, value]) => url.searchParams.set(key, value));
-  return url;
-}
-
 function localDataUrl(path) {
   return new URL(path, window.location.href);
 }
@@ -123,109 +116,20 @@ async function fetchJson(url, signal) {
     signal,
     headers: { Accept: "application/json" },
   });
-  if (!response.ok) throw new Error(`Quran.com API: ${response.status}`);
+  if (!response.ok) throw new Error(`Local Quran data: ${response.status}`);
   return response.json();
 }
 
 async function loadChapters() {
-  try {
-    state.chapters = await fetchJson(localDataUrl("./data/chapters.json"));
-  } catch {
-    const data = await fetchJson(apiUrl("/chapters", { language: "ce" }));
-    state.chapters = data.chapters;
-  }
+  state.chapters = await fetchJson(localDataUrl("./data/chapters.json"));
   renderChapterList();
-}
-
-async function fetchChapterPages(chapterId, signal, includeTranslations) {
-  const collected = [];
-  let page = 1;
-  let expectedCount = null;
-
-  while (page) {
-    const params = {
-      language: "ce",
-      fields: "text_uthmani",
-      words: "false",
-      per_page: 50,
-      page,
-    };
-    if (includeTranslations) params.translations = CHECHEN_TRANSLATION_ID;
-
-    const data = await fetchJson(apiUrl(`/verses/by_chapter/${chapterId}`, params), signal);
-    const verses = Array.isArray(data.verses) ? data.verses : [];
-    expectedCount ??= data.pagination?.total_records ?? null;
-
-    if (!verses.length && expectedCount > 0) {
-      return { verses: collected, complete: false };
-    }
-
-    collected.push(...verses);
-    page = data.pagination?.next_page ?? null;
-  }
-
-  return {
-    verses: collected,
-    complete: expectedCount === null || collected.length === expectedCount,
-  };
-}
-
-async function fetchChapterTranslations(chapterId, signal) {
-  const translations = new Map();
-  let page = 1;
-
-  while (page) {
-    const data = await fetchJson(apiUrl(`/quran/translations/${CHECHEN_TRANSLATION_ID}`, {
-      chapter_number: chapterId,
-      per_page: 50,
-      page,
-    }), signal);
-
-    (data.translations || []).forEach((translation) => {
-      if (translation.verse_key) translations.set(translation.verse_key, translation);
-    });
-    page = data.pagination?.next_page ?? null;
-  }
-
-  return translations;
 }
 
 async function fetchChapterVerses(chapterId, signal) {
   if (state.chapterCache.has(chapterId)) return state.chapterCache.get(chapterId);
 
-  try {
-    const localVerses = await fetchJson(localDataUrl(`./data/chapters/${chapterId}.json`), signal);
-    if (Array.isArray(localVerses) && localVerses.length) {
-      state.chapterCache.set(chapterId, localVerses);
-      return localVerses;
-    }
-  } catch (error) {
-    if (error.name === "AbortError") throw error;
-  }
-
-  const combined = await fetchChapterPages(chapterId, signal, true);
-  if (combined.complete && combined.verses.length) {
-    state.chapterCache.set(chapterId, combined.verses);
-    return combined.verses;
-  }
-
-  const arabic = await fetchChapterPages(chapterId, signal, false);
-  if (!arabic.complete || !arabic.verses.length) {
-    throw new Error(`Incomplete Quran chapter ${chapterId}`);
-  }
-
-  let translations = new Map();
-  try {
-    translations = await fetchChapterTranslations(chapterId, signal);
-  } catch (error) {
-    if (error.name === "AbortError") throw error;
-  }
-
-  const verses = arabic.verses.map((verse) => {
-    const translation = translations.get(verse.verse_key);
-    return translation ? { ...verse, translations: [translation] } : verse;
-  });
-
+  const verses = await fetchJson(localDataUrl(`./data/chapters/${chapterId}.json`), signal);
+  if (!Array.isArray(verses) || !verses.length) throw new Error(`Incomplete local Quran chapter ${chapterId}`);
   state.chapterCache.set(chapterId, verses);
   return verses;
 }
@@ -235,15 +139,8 @@ async function fetchQuranPage(pageNumber, signal) {
   if (state.pageRequests.has(pageNumber)) return state.pageRequests.get(pageNumber);
 
   const request = fetchJson(localDataUrl(`./data/pages/${pageNumber}.json`), signal)
-    .catch((error) => {
-      if (error.name === "AbortError") throw error;
-      return fetchJson(apiUrl(`/verses/by_page/${pageNumber}`, {
-        fields: "text_uthmani",
-        words: "false",
-        per_page: 50,
-      }), signal).then((data) => data.verses);
-    })
     .then((verses) => {
+      if (!Array.isArray(verses) || !verses.length) throw new Error(`Incomplete local Quran page ${pageNumber}`);
       state.pageCache.set(pageNumber, verses);
       return verses;
     })
@@ -327,6 +224,13 @@ function setLoading() {
 function renderTranslationVerses(verses) {
   const fragment = document.createDocumentFragment();
 
+  if (state.activeChapter === 7) {
+    const notice = document.createElement("p");
+    notice.className = "translation-unavailable";
+    notice.textContent = "Чеченский перевод суры 7 временно недоступен. Арабский текст сохранён полностью.";
+    fragment.append(notice);
+  }
+
   verses.forEach((verse) => {
     const node = elements.template.content.cloneNode(true);
     const card = node.querySelector(".verse-card");
@@ -341,6 +245,7 @@ function renderTranslationVerses(verses) {
     const translation = verse.translations?.find((item) => item.resource_id === CHECHEN_TRANSLATION_ID);
     const translationNode = node.querySelector(".chechen-text");
     translationNode.innerHTML = translation?.text ?? "";
+    translationNode.hidden = !translation?.text;
 
     const noteButton = node.querySelector(".note-action");
     noteButton.dataset.verseKey = verseKey;
@@ -837,18 +742,8 @@ function closeFootnote({ restoreFocus = false } = {}) {
 
 async function fetchFootnote(id) {
   if (state.footnoteCache.has(id)) return state.footnoteCache.get(id);
-
-  try {
-    const localFootnote = await fetchJson(localDataUrl(`./data/footnotes/${id}.json`));
-    if (localFootnote?.text) {
-      state.footnoteCache.set(id, localFootnote.text);
-      return localFootnote.text;
-    }
-  } catch {}
-
-  const data = await fetchJson(apiUrl(`/foot_notes/${id}`));
-  const footnote = data.foot_note ?? data.footNote ?? data.footnote;
-  if (!footnote?.text) throw new Error("Footnote is unavailable");
+  const footnote = await fetchJson(localDataUrl(`./data/footnotes/${id}.json`));
+  if (!footnote?.text) throw new Error("Local footnote is unavailable");
   state.footnoteCache.set(id, footnote.text);
   return footnote.text;
 }
@@ -911,7 +806,7 @@ async function showChapter(chapterId) {
     elements.verses.replaceChildren();
     elements.verses.setAttribute("aria-busy", "false");
     elements.status.className = "reader-status error";
-    elements.status.textContent = "Не удалось загрузить текст из Quran.com. Проверьте соединение и обновите страницу.";
+    elements.status.textContent = "Не удалось загрузить локальный текст Корана. Обновите страницу.";
   }
 }
 

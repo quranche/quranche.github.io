@@ -60,15 +60,19 @@ for (const chapter of chapters) {
     words: "false",
   }, "verses");
 
-  const translations = await fetchPages(`/quran/translations/${TRANSLATION_ID}`, {
-    chapter_number: chapter.id,
-  }, "translations");
+  // Quran.com currently returns no Chechen records for chapter 7.
+  // Keep its complete Arabic text local and leave the translation empty until the source is restored.
+  const translations = chapter.id === 7
+    ? []
+    : await fetchPages(`/quran/translations/${TRANSLATION_ID}`, {
+        chapter_number: chapter.id,
+      }, "translations");
 
   if (arabic.length !== chapter.verses_count) {
     throw new Error(`Chapter ${chapter.id}: expected ${chapter.verses_count} verses, received ${arabic.length}`);
   }
 
-  if (translations.length !== chapter.verses_count) {
+  if (chapter.id !== 7 && translations.length !== chapter.verses_count) {
     throw new Error(`Chapter ${chapter.id}: expected ${chapter.verses_count} translations, received ${translations.length}`);
   }
 
@@ -112,4 +116,4 @@ for (const id of [...footnoteIds].sort((a, b) => Number(a) - Number(b))) {
   }
 }
 
-process.stdout.write(`Cached 114 chapters, 604 pages, and ${footnoteIds.size} footnotes.\n`);
+process.stdout.write(`Cached 114 chapters (Chechen translation unavailable for chapter 7), 604 pages, and ${footnoteIds.size} footnotes.\n`);

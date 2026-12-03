@@ -537,6 +537,18 @@ body.arabic-reading-mode.mushaf-chrome-visible .bottom-nav { opacity: 1; transfo
   text-wrap: pretty;
 }
 
+.translation-unavailable {
+  margin: 0 0 18px;
+  padding: 14px 16px;
+  border: 1px solid rgba(255, 255, 255, .13);
+  border-radius: 14px;
+  color: #d7d7d7;
+  background: rgba(255, 255, 255, .055);
+  font-size: 14px;
+  line-height: 1.55;
+  text-align: center;
+}
+
 .divider { display: flex; align-items: center; height: 16px; }
 .divider::before, .divider::after { content: ""; height: 1px; flex: 1; background: var(--line); }
 .divider span { width: 5px; height: 5px; margin: 0 10px; border-radius: 50%; background: var(--gold); }
