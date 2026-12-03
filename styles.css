@@ -1711,7 +1711,7 @@ body.library-mode .topbar > .reading-mode-switch { visibility: hidden; pointer-e
    Source: quran/quran.com-frontend-next/public/fonts/quran/hafs/uthmanic_hafs/UthmanicHafs1Ver18.woff2 */
 @font-face {
   font-family: "QuranUthmanicHafs";
-  src: url("./fonts/UthmanicHafs1Ver18.woff2") format("woff2");
+  src: url("./fonts/UthmanicHafs1Ver18-display.woff2") format("woff2");
   font-style: normal;
   font-weight: 400;
   font-display: block;
