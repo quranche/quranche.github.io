@@ -6,7 +6,7 @@
     <meta name="theme-color" content="#000000" />
     <meta name="description" content="Арабский текст Корана и чеченский перевод Магомеда Магомедова из Quran.com." />
     <title>Къуръан — чеченский перевод</title>
-    <link rel="stylesheet" href="./styles.css?v=20261203-2" />
+    <link rel="stylesheet" href="./styles.css?v=20261203-3" />
   </head>
   <body>
     <div class="app-shell">
@@ -27,9 +27,14 @@
             <input id="fontSize" type="range" min="30" max="58" value="42" aria-label="Размер арабского текста" />
             <span class="large-a">А</span>
           </label>
-          <button class="reader-options-button" id="readerOptionsButton" type="button" aria-label="Режим чтения" aria-haspopup="dialog" aria-expanded="false">
-            <span aria-hidden="true">•••</span>
-          </button>
+          <div class="reader-page-actions">
+            <button class="page-bookmark-button" id="pageBookmarkButton" type="button" aria-label="Добавить страницу в закладки" aria-pressed="false" hidden>
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.5 4.5a2 2 0 0 1 2-2h7a2 2 0 0 1 2 2v17l-5.5-4-5.5 4z" /></svg>
+            </button>
+            <button class="reader-options-button" id="readerOptionsButton" type="button" aria-label="Режим чтения" aria-haspopup="dialog" aria-expanded="false">
+              <span aria-hidden="true">•••</span>
+            </button>
+          </div>
         </div>
       </header>
 
@@ -103,6 +108,17 @@
           </header>
           <section class="notes-list" id="notesList" aria-live="polite"></section>
         </main>
+
+        <main class="bookmarks-view view-panel" id="bookmarksView" data-view="bookmarks" hidden>
+          <header class="notes-header">
+            <div>
+              <p class="eyebrow">Сохранённые страницы</p>
+              <h2>Закладки</h2>
+            </div>
+            <span class="notes-count" id="bookmarksCount">0</span>
+          </header>
+          <section class="bookmarks-list" id="bookmarksList" aria-live="polite"></section>
+        </main>
       </div>
     </div>
 
@@ -116,6 +132,12 @@
           <span class="nav-icon" aria-hidden="true">≡</span>
           <span>Заметки</span>
           <span class="nav-badge" id="notesBadge" hidden>0</span>
+        </button>
+        <button class="bottom-nav-item" type="button" data-view-target="bookmarks">
+          <span class="nav-icon bookmark-nav-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24"><path d="M6.5 4.5a2 2 0 0 1 2-2h7a2 2 0 0 1 2 2v17l-5.5-4-5.5 4z" /></svg>
+          </span>
+          <span>Закладки</span>
         </button>
       </div>
       <button class="bottom-search" id="bottomSearch" type="button" aria-label="Поиск по сурам">⌕</button>
@@ -143,7 +165,6 @@
         <header class="russian-dialog-head">
           <div>
             <p class="eyebrow">Аят <span id="russianVerseKey"></span></p>
-            <h2>Русский перевод</h2>
           </div>
           <button class="dialog-close" type="button" id="russianDialogClose" aria-label="Закрыть">×</button>
         </header>
@@ -181,6 +202,6 @@
       </form>
     </dialog>
 
-    <script src="./app.js?v=20261203-2" defer></script>
+    <script src="./app.js?v=20261203-3" defer></script>
   </body>
 </html>

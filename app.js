@@ -1,6 +1,7 @@
 const CHECHEN_TRANSLATION_ID = 106;
 const BASMALA = "بِسْمِ ٱللَّهِ ٱلرَّحْمَـٰنِ ٱلرَّحِيمِ";
 const NOTES_STORAGE_KEY = "quran-chechen-notes-v1";
+const BOOKMARKS_STORAGE_KEY = "quran-chechen-page-bookmarks-v1";
 const READING_MODE_STORAGE_KEY = "quran-chechen-reading-mode-v1";
 const LAST_PAGE_STORAGE_KEY = "quran-chechen-last-page-v1";
 const MAX_QURAN_PAGE = 604;
@@ -14,6 +15,7 @@ const state = {
   pageRequests: new Map(),
   footnoteCache: new Map(),
   notes: [],
+  bookmarks: [],
   currentVerses: [],
   activeView: "reader",
   editingVerseKey: null,
@@ -46,6 +48,9 @@ const elements = {
   notesList: document.querySelector("#notesList"),
   notesCount: document.querySelector("#notesCount"),
   notesBadge: document.querySelector("#notesBadge"),
+  bookmarksView: document.querySelector("#bookmarksView"),
+  bookmarksList: document.querySelector("#bookmarksList"),
+  bookmarksCount: document.querySelector("#bookmarksCount"),
   bottomSearch: document.querySelector("#bottomSearch"),
   navItems: document.querySelectorAll("[data-view-target]"),
   noteDialog: document.querySelector("#noteDialog"),
@@ -56,6 +61,7 @@ const elements = {
   noteText: document.querySelector("#noteText"),
   deleteNote: document.querySelector("#deleteNote"),
   readerOptionsButton: document.querySelector("#readerOptionsButton"),
+  pageBookmarkButton: document.querySelector("#pageBookmarkButton"),
   readerOptionsMenu: document.querySelector("#readerOptionsMenu"),
   readerOptionsHint: document.querySelector("#readerOptionsHint"),
   readingModeButtons: document.querySelectorAll("[data-reading-mode]"),
@@ -99,6 +105,47 @@ function loadNotes() {
 function persistNotes() {
   localStorage.setItem(NOTES_STORAGE_KEY, JSON.stringify(state.notes));
   updateNotesIndicators();
+}
+
+function loadBookmarks() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(BOOKMARKS_STORAGE_KEY) || "[]");
+    state.bookmarks = Array.isArray(saved)
+      ? saved.map((item) => typeof item === "number" ? { page: item, addedAt: 0 } : item)
+        .filter((item) => Number.isInteger(item?.page) && item.page >= 1 && item.page <= MAX_QURAN_PAGE)
+      : [];
+  } catch {
+    state.bookmarks = [];
+  }
+  updateBookmarkIndicators();
+}
+
+function persistBookmarks() {
+  localStorage.setItem(BOOKMARKS_STORAGE_KEY, JSON.stringify(state.bookmarks));
+  updateBookmarkIndicators();
+}
+
+function pageIsBookmarked(pageNumber) {
+  return state.bookmarks.some((bookmark) => bookmark.page === pageNumber);
+}
+
+function updateBookmarkIndicators() {
+  const saved = pageIsBookmarked(state.activePage);
+  elements.bookmarksCount.textContent = state.bookmarks.length;
+  elements.pageBookmarkButton.classList.toggle("active", saved);
+  elements.pageBookmarkButton.setAttribute("aria-pressed", String(saved));
+  elements.pageBookmarkButton.setAttribute("aria-label", saved ? "Удалить страницу из закладок" : "Добавить страницу в закладки");
+}
+
+function toggleCurrentPageBookmark() {
+  if (state.readingMode !== "arabic") return;
+  if (pageIsBookmarked(state.activePage)) {
+    state.bookmarks = state.bookmarks.filter((bookmark) => bookmark.page !== state.activePage);
+  } else {
+    state.bookmarks = [...state.bookmarks, { page: state.activePage, addedAt: Date.now() }];
+  }
+  persistBookmarks();
+  if (state.activeView === "bookmarks") renderBookmarks();
 }
 
 function updateNotesIndicators() {
@@ -355,6 +402,10 @@ function appendSurahOpening(container, chapterId) {
 }
 
 function fitMushafText(text) {
+  if (window.matchMedia("(orientation: landscape)").matches) {
+    text.style.fontSize = "";
+    return;
+  }
   let low = 20;
   let high = Number.parseFloat(getComputedStyle(text).fontSize);
   let fitted = low;
@@ -447,6 +498,7 @@ async function showQuranPage(pageNumber, direction = 0) {
     elements.mushafPageCounter.textContent = `${nextPage} / ${MAX_QURAN_PAGE}`;
     elements.previousPage.disabled = nextPage === 1;
     elements.nextPage.disabled = nextPage === MAX_QURAN_PAGE;
+    updateBookmarkIndicators();
     renderArabicPage(verses, nextPage, direction);
     prefetchAdjacentPages(nextPage);
     renderChapterList(elements.search.value);
@@ -500,6 +552,7 @@ function turnPage(direction) {
 function updateReadingModeControls() {
   const arabicMode = state.readingMode === "arabic";
   document.body.classList.toggle("arabic-reading-mode", arabicMode);
+  elements.pageBookmarkButton.hidden = !arabicMode || state.activeView !== "reader";
   elements.readingModeButtons.forEach((button) => {
     const active = button.dataset.readingMode === state.readingMode;
     button.classList.toggle("active", active);
@@ -555,9 +608,14 @@ function setActiveView(view) {
   state.activeView = view;
   closeFootnote();
   closeReaderOptions();
+  const libraryView = view === "notes" || view === "bookmarks";
   document.body.classList.toggle("notes-mode", view === "notes");
+  document.body.classList.toggle("bookmarks-mode", view === "bookmarks");
+  document.body.classList.toggle("library-mode", libraryView);
   elements.reader.hidden = view !== "reader";
   elements.notesView.hidden = view !== "notes";
+  elements.bookmarksView.hidden = view !== "bookmarks";
+  elements.pageBookmarkButton.hidden = state.readingMode !== "arabic" || view !== "reader";
   elements.navItems.forEach((button) => {
     const active = button.dataset.viewTarget === view;
     button.classList.toggle("active", active);
@@ -565,13 +623,25 @@ function setActiveView(view) {
     else button.removeAttribute("aria-current");
   });
   if (view === "notes") {
+    if (state.readingMode === "arabic") setMushafChrome(true, { autoHide: false });
     closeMenu();
     renderNotes();
     document.title = "Заметки — Къуръан";
     window.scrollTo({ top: 0, behavior: "smooth" });
+  } else if (view === "bookmarks") {
+    if (state.readingMode === "arabic") setMushafChrome(true, { autoHide: false });
+    closeMenu();
+    renderBookmarks();
+    document.title = "Закладки — Къуръан";
+    window.scrollTo({ top: 0, behavior: "smooth" });
   } else {
-    const chapter = state.chapters.find((item) => item.id === state.activeChapter);
-    if (chapter) document.title = `${chapter.name_arabic} — Къуръан`;
+    if (state.readingMode === "arabic") {
+      document.title = `Страница ${state.activePage} — Къуръан`;
+      setMushafChrome(true);
+    } else {
+      const chapter = state.chapters.find((item) => item.id === state.activeChapter);
+      if (chapter) document.title = `${chapter.name_arabic} — Къуръан`;
+    }
   }
 }
 
@@ -681,6 +751,66 @@ function renderNotes() {
     });
 
   elements.notesList.append(fragment);
+}
+
+function renderBookmarks() {
+  updateBookmarkIndicators();
+  elements.bookmarksList.replaceChildren();
+
+  if (!state.bookmarks.length) {
+    const empty = document.createElement("div");
+    empty.className = "notes-empty";
+    empty.innerHTML = `
+      <div>
+        <span class="notes-empty-icon bookmark-empty-icon" aria-hidden="true">◇</span>
+        <h3>Закладок пока нет</h3>
+        <p>Откройте полную страницу Корана и нажмите значок закладки рядом с тремя точками.</p>
+      </div>`;
+    elements.bookmarksList.append(empty);
+    return;
+  }
+
+  const fragment = document.createDocumentFragment();
+  [...state.bookmarks]
+    .sort((a, b) => b.addedAt - a.addedAt || a.page - b.page)
+    .forEach((bookmark) => {
+      const card = document.createElement("article");
+      card.className = "bookmark-card";
+
+      const open = document.createElement("button");
+      open.type = "button";
+      open.className = "bookmark-card-open";
+      open.innerHTML = `
+        <span class="bookmark-card-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M6.5 4.5a2 2 0 0 1 2-2h7a2 2 0 0 1 2 2v17l-5.5-4-5.5 4z" /></svg></span>
+        <span><strong>Страница ${bookmark.page}</strong><small>Открыть сохранённую страницу</small></span>`;
+      open.addEventListener("click", () => openBookmarkedPage(bookmark.page));
+
+      const remove = document.createElement("button");
+      remove.type = "button";
+      remove.className = "bookmark-remove";
+      remove.textContent = "Удалить";
+      remove.setAttribute("aria-label", `Удалить страницу ${bookmark.page} из закладок`);
+      remove.addEventListener("click", () => {
+        state.bookmarks = state.bookmarks.filter((item) => item.page !== bookmark.page);
+        persistBookmarks();
+        renderBookmarks();
+      });
+
+      card.append(open, remove);
+      fragment.append(card);
+    });
+
+  elements.bookmarksList.append(fragment);
+}
+
+async function openBookmarkedPage(pageNumber) {
+  state.readingMode = "arabic";
+  state.activePage = pageNumber;
+  localStorage.setItem(READING_MODE_STORAGE_KEY, "arabic");
+  localStorage.setItem(LAST_PAGE_STORAGE_KEY, String(pageNumber));
+  updateReadingModeControls();
+  setActiveView("reader");
+  await showQuranPage(pageNumber);
 }
 
 function openNoteDialog(verseKey, suppliedNote = null) {
@@ -884,6 +1014,7 @@ elements.fontSize.addEventListener("input", (event) => {
   document.documentElement.style.setProperty("--arabic-size", `${event.target.value}px`);
 });
 elements.readerOptionsButton.addEventListener("click", toggleReaderOptions);
+elements.pageBookmarkButton.addEventListener("click", toggleCurrentPageBookmark);
 elements.readingModeButtons.forEach((button) => {
   button.addEventListener("click", () => setReadingMode(button.dataset.readingMode));
 });
@@ -895,7 +1026,6 @@ elements.scrim.addEventListener("click", closeMenu);
 elements.navItems.forEach((button) => {
   button.addEventListener("click", () => {
     const view = button.dataset.viewTarget;
-    if (view === "notes" && state.readingMode === "arabic") setReadingMode("translation");
     setActiveView(view);
   });
 });
@@ -1016,12 +1146,15 @@ document.addEventListener("keydown", (event) => {
 });
 window.addEventListener("resize", () => {
   if (state.activeFootnoteMarker) positionFootnote(state.activeFootnoteMarker);
+  const mushafText = elements.verses.querySelector(".mushaf-page-text");
+  if (mushafText && state.readingMode === "arabic") requestAnimationFrame(() => fitMushafText(mushafText));
 });
 window.addEventListener("scroll", () => closeFootnote(), { passive: true });
 window.addEventListener("hashchange", () => showChapter(chapterFromHash()));
 
 async function init() {
   loadNotes();
+  loadBookmarks();
   updateReadingModeControls();
   try {
     await loadChapters();
