@@ -1,5 +1,5 @@
 const CHECHEN_TRANSLATION_ID = 106;
-const CURRENT_APP_VERSION = "2026.12.03.23";
+const CURRENT_APP_VERSION = "2026.12.03.24";
 const LAST_SEEN_VERSION_KEY = "quran-chechen-last-seen-version";
 const ACCEPTED_UPDATE_KEY = "quran-chechen-accepted-update-v2";
 const BASMALA = "بِسْمِ ٱللَّهِ ٱلرَّحْمَـٰنِ ٱلرَّحِيمِ";
@@ -457,7 +457,7 @@ function renderTranslationVerses(verses) {
     // Quran.com translation markup is preserved exactly as returned by the official resource.
     const translation = verse.translations?.find((item) => item.resource_id === CHECHEN_TRANSLATION_ID);
     const translationNode = node.querySelector(".chechen-text");
-    translationNode.innerHTML = translation?.text ?? "";
+    setSafeTranslation(translationNode, translation?.text);
     translationNode.hidden = !translation?.text;
 
     const noteButton = node.querySelector(".note-action");
@@ -517,7 +517,7 @@ async function openRussianTranslation(verseKey) {
     const text = translations.get(verseKey);
     if (!text) throw new Error(`Russian translation is unavailable for ${verseKey}`);
     elements.russianTranslationText.className = "russian-translation-text";
-    elements.russianTranslationText.innerHTML = text;
+    setSafeTranslation(elements.russianTranslationText, text);
   } catch {
     elements.russianTranslationText.className = "russian-translation-text error";
     elements.russianTranslationText.textContent = "Русский перевод временно недоступен.";
@@ -840,9 +840,36 @@ function setActiveView(view) {
   }
 }
 
+
+// Render only inert translation markup; source JSON is never rewritten.
+function safeTranslationFragment(html) {
+  const template = document.createElement("template");
+  template.innerHTML = String(html ?? "");
+  const output = document.createDocumentFragment();
+  const allowed = new Set(["SUP","SUB","B","STRONG","I","EM","U","BR","P","SPAN","DIV","UL","OL","LI","SMALL","BLOCKQUOTE","S","DEL","INS","MARK","BIDI","BDI","BDO"]);
+  function appendSafe(source, target) {
+    for (const child of source.childNodes) {
+      if (child.nodeType === Node.TEXT_NODE) { target.append(document.createTextNode(child.data)); continue; }
+      if (child.nodeType !== Node.ELEMENT_NODE) continue;
+      if (!allowed.has(child.tagName)) { appendSafe(child, target); continue; }
+      const node = document.createElement(child.tagName.toLowerCase());
+      if (child.tagName === "SUP" && /^\d+$/.test(child.getAttribute("foot_note") || "")) node.setAttribute("foot_note", child.getAttribute("foot_note"));
+      for (const attr of ["dir","lang"]) {
+        const value = child.getAttribute(attr);
+        if (value && (attr === "dir" ? /^(rtl|ltr|auto)$/.test(value) : /^[a-zA-Z0-9-]+$/.test(value))) node.setAttribute(attr,value);
+      }
+      appendSafe(child,node);
+      target.append(node);
+    }
+  }
+  appendSafe(template.content,output);
+  return output;
+}
+function setSafeTranslation(node, html) { node.replaceChildren(safeTranslationFragment(html)); }
+
 function stripFootnoteMarkup(html) {
   const template = document.createElement("template");
-  template.innerHTML = html || "";
+  template.content.append(safeTranslationFragment(html));
   template.content.querySelectorAll("sup[foot_note]").forEach((marker) => marker.remove());
   return template.innerHTML;
 }
@@ -920,7 +947,7 @@ function renderNotes() {
       const translation = document.createElement("p");
       translation.className = "note-card-translation";
       translation.lang = "ce";
-      translation.innerHTML = stripFootnoteMarkup(note.translationHtml);
+      setSafeTranslation(translation, stripFootnoteMarkup(note.translationHtml));
 
       card.append(head, arabic, translation);
       if (note.text) {
@@ -1152,7 +1179,7 @@ async function openMushafTranslation(key) {
     elements.mushafTranslationNote.disabled = false;
     const translation = resolved.translations?.find((item) => item.resource_id === CHECHEN_TRANSLATION_ID);
     if (translation?.text) {
-      elements.mushafTranslationText.innerHTML = translation.text;
+      setSafeTranslation(elements.mushafTranslationText, translation.text);
       elements.mushafTranslationText.querySelectorAll("sup[foot_note]").forEach((marker) => {
         marker.tabIndex = 0;
         marker.setAttribute("role", "button");
@@ -1173,7 +1200,7 @@ async function openMushafTranslationFootnote(marker) {
   panel.textContent = "Загрузка пояснения…";
   try {
     const html = await fetchFootnote(marker.getAttribute("foot_note"));
-    if (generation === translationGeneration && elements.mushafTranslation.open) panel.innerHTML = html;
+    if (generation === translationGeneration && elements.mushafTranslation.open) setSafeTranslation(panel, html);
   } catch {
     if (generation === translationGeneration && elements.mushafTranslation.open) panel.textContent = "Пояснение временно недоступно.";
   }
@@ -1224,6 +1251,7 @@ function closeFootnote({ restoreFocus = false } = {}) {
 }
 
 async function fetchFootnote(id) {
+  if (!/^\d+$/.test(String(id))) throw new Error('Invalid footnote identifier');
   if (state.footnoteCache.has(id)) return state.footnoteCache.get(id);
   const footnote = await fetchJson(localDataUrl(`./data/footnotes/${id}.json`));
   if (!footnote?.text) throw new Error("Local footnote is unavailable");
@@ -1253,7 +1281,7 @@ async function openFootnote(marker) {
     const text = await fetchFootnote(id);
     if (state.activeFootnoteMarker !== marker) return;
     footnoteContent.className = "footnote-content";
-    footnoteContent.innerHTML = text;
+    setSafeTranslation(footnoteContent, text);
     requestAnimationFrame(() => positionFootnote(marker));
   } catch (error) {
     if (state.activeFootnoteMarker !== marker) return;
@@ -1623,5 +1651,21 @@ async function init() {
   }
   checkForUpdates();
 }
+
+// Local-only backup; no network transfer.
+const backupButton = document.createElement("button");
+backupButton.type = "button";
+backupButton.className = "icon-button";
+backupButton.textContent = "Экспорт заметок и закладок";
+backupButton.style.cssText = "width:auto;height:auto;padding:10px;font-size:12px;margin:8px 0";
+backupButton.addEventListener("click", () => {
+  const blob = new Blob([JSON.stringify({format:"quranche-backup-v1",notes:state.notes,bookmarks:state.bookmarks},null,2)],{type:"application/json"});
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url; link.download = "quranche-backup.json";
+  document.body.append(link); link.click(); link.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 30000);
+});
+elements.notesView.querySelector("header").after(backupButton);
 
 init();
