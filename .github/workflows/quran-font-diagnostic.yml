@@ -1,0 +1,14 @@
+name: Quran font diagnostic
+on:
+  push:
+    branches: ['audit/quran-rendering']
+permissions:
+  contents: read
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 -m pip install fonttools brotli uharfbuzz
+      - run: python3 tools/audit_font.py
