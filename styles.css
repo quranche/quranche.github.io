@@ -1297,9 +1297,9 @@ body.arabic-reading-mode:not(.library-mode).menu-open .scrim {
 .mushaf-page-header > span:last-child,
 .mushaf-surah-opening > p {
   box-sizing: border-box;
-  border: 1px solid #d9b66f;
+  border: 0.5px solid #d9b66f;
   border-radius: 12px;
-  box-shadow: inset 0 0 0 1px #000, inset 0 0 0 2px #8e7547;
+  box-shadow: none;
   background: #000;
   color: #fff;
 }
