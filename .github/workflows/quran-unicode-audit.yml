@@ -1,0 +1,20 @@
+name: Quran Unicode audit (read only)
+on:
+  push:
+    branches: ['audit/quran-unicode']
+permissions:
+  contents: read
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compare original Uthmani Unicode
+        run: python3 tools/audit_quran_unicode.py
+      - name: Upload audit report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: quran-unicode-audit
+          path: quran-audit-report.json
