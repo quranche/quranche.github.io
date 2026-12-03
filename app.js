@@ -1,5 +1,5 @@
 const CHECHEN_TRANSLATION_ID = 106;
-const CURRENT_APP_VERSION = "2026.12.03.12";
+const CURRENT_APP_VERSION = "2026.12.03.13";
 const LAST_SEEN_VERSION_KEY = "quran-chechen-last-seen-version";
 const BASMALA = "بِسْمِ ٱللَّهِ ٱلرَّحْمَـٰنِ ٱلرَّحِيمِ";
 const NOTES_STORAGE_KEY = "quran-chechen-notes-v1";
@@ -55,6 +55,16 @@ const elements = {
   bookmarksCount: document.querySelector("#bookmarksCount"),
   navItems: document.querySelectorAll("[data-view-target]"),
   noteDialog: document.querySelector("#noteDialog"),
+  mushafActions: document.querySelector("#mushafActions"),
+  mushafNote: document.querySelector("#mushafNote"),
+  mushafCancel: document.querySelector("#mushafCancel"),
+  mushafSelectedKey: document.querySelector("#mushafSelectedKey"),
+  mushafTranslation: document.querySelector("#mushafTranslation"),
+  mushafTranslationClose: document.querySelector("#mushafTranslationClose"),
+  mushafTranslationKey: document.querySelector("#mushafTranslationKey"),
+  mushafTranslationArabic: document.querySelector("#mushafTranslationArabic"),
+  mushafTranslationText: document.querySelector("#mushafTranslationText"),
+  mushafTranslationFootnote: document.querySelector("#mushafTranslationFootnote"),
   noteForm: document.querySelector("#noteForm"),
   noteDialogClose: document.querySelector("#noteDialogClose"),
   noteDialogTitle: document.querySelector("#noteDialogTitle"),
@@ -87,6 +97,11 @@ let mushafChromeTimer;
 let swipeStart = null;
 let resizeFitTimer;
 let pageTapTimer;
+let verseHoldTimer;
+let selectedMushafVerse = null;
+let editingVerse = null;
+let verseActionGeneration = 0;
+let translationGeneration = 0;
 
 const footnotePopover = document.createElement("aside");
 footnotePopover.className = "footnote-popover";
@@ -563,7 +578,9 @@ function renderArabicPage(verses, pageNumber, direction = 0) {
   footer.className = "mushaf-page-number";
   footer.textContent = pageNumber;
   page.append(header, text, footer);
+  clearMushafSelection();
   elements.verses.replaceChildren(page);
+  refreshMushafNotes();
   elements.verses.setAttribute("aria-busy", "false");
   // Fit before the browser paints the newly inserted page.
   fitMushafText(text);
@@ -679,6 +696,7 @@ function updateReadingModeControls() {
 
 function setReadingMode(mode) {
   if (mode !== "arabic" && mode !== "translation") return;
+  clearMushafSelection();
   state.readingMode = mode;
   localStorage.setItem(READING_MODE_STORAGE_KEY, mode);
   updateReadingModeControls();
@@ -718,6 +736,7 @@ function toggleReaderOptions() {
 }
 
 function setActiveView(view) {
+  clearMushafSelection();
   state.activeView = view;
   updateReaderViewport();
   closeFootnote();
@@ -927,10 +946,11 @@ async function openBookmarkedPage(pageNumber) {
   await showQuranPage(pageNumber);
 }
 
-function openNoteDialog(verseKey, suppliedNote = null) {
+function openNoteDialog(verseKey, suppliedNote = null, suppliedVerse = null) {
   const existing = suppliedNote || noteForVerse(verseKey);
-  const verse = state.currentVerses.find((item) => item.verse_key === verseKey);
+  const verse = suppliedVerse || state.currentVerses.find((item) => item.verse_key === verseKey);
   if (!existing && !verse) return;
+  editingVerse = verse || null;
   state.editingVerseKey = verseKey;
   elements.noteVerseKey.textContent = verseKey;
   elements.noteDialogTitle.textContent = existing ? "Изменить заметку" : "Новая заметка";
@@ -946,15 +966,16 @@ function openNoteDialog(verseKey, suppliedNote = null) {
 function closeNoteDialog() {
   if (elements.noteDialog.open) elements.noteDialog.close();
   state.editingVerseKey = null;
+  editingVerse = null;
 }
 
 function saveCurrentNote() {
   const verseKey = state.editingVerseKey;
   if (!verseKey) return;
   const existing = noteForVerse(verseKey);
-  const verse = state.currentVerses.find((item) => item.verse_key === verseKey);
+  const verse = editingVerse || state.currentVerses.find((item) => item.verse_key === verseKey);
   if (!existing && !verse) return;
-  const chapterId = existing?.chapterId ?? state.activeChapter;
+  const chapterId = Number(verseKey.split(":")[0]);
   const chapter = state.chapters.find((item) => item.id === chapterId);
   const translation = verse?.translations?.find((item) => item.resource_id === CHECHEN_TRANSLATION_ID);
   const selectedColor = elements.noteForm.querySelector('input[name="noteColor"]:checked')?.value || "#ffe85a";
@@ -972,7 +993,10 @@ function saveCurrentNote() {
   state.notes = [...state.notes.filter((note) => note.verseKey !== verseKey), record];
   persistNotes();
   closeNoteDialog();
-  if (state.activeView === "reader") renderVerses(state.currentVerses);
+  if (state.activeView === "reader" && state.readingMode === "arabic") {
+    clearMushafSelection();
+    refreshMushafNotes();
+  } else if (state.activeView === "reader") renderVerses(state.currentVerses);
   else renderNotes();
 }
 
@@ -982,8 +1006,119 @@ function deleteCurrentNote() {
   state.notes = state.notes.filter((note) => note.verseKey !== verseKey);
   persistNotes();
   closeNoteDialog();
-  if (state.activeView === "reader") renderVerses(state.currentVerses);
+  if (state.activeView === "reader" && state.readingMode === "arabic") {
+    clearMushafSelection();
+    refreshMushafNotes();
+  } else if (state.activeView === "reader") renderVerses(state.currentVerses);
   else renderNotes();
+}
+
+function isMushafReader() {
+  return state.readingMode === "arabic" && state.activeView === "reader";
+}
+
+function pageVerseByKey(key) {
+  return state.pageCache.get(state.activePage)?.find((verse) => verse.verse_key === key);
+}
+
+async function resolveMushafVerse(key) {
+  const pageVerse = pageVerseByKey(key);
+  if (!pageVerse) throw new Error("Verse not on current page");
+  const chapterId = Number(key.split(":")[0]);
+  const chapterVerses = await fetchChapterVerses(chapterId);
+  const verse = chapterVerses.find((item) => item.verse_key === key);
+  // Only attach the matching existing translation; keep the page's Arabic source intact.
+  return { ...pageVerse, translations: verse?.translations };
+}
+
+function refreshMushafNotes() {
+  elements.verses.querySelectorAll(".mushaf-ayah").forEach((ayah) => {
+    const saved = noteForVerse(ayah.dataset.verseKey);
+    ayah.classList.toggle("mushaf-noted", Boolean(saved));
+    if (saved && /^#[0-9a-f]{6}$/i.test(saved.color || "")) {
+      ayah.style.setProperty("--mushaf-note-color", saved.color);
+    } else ayah.style.removeProperty("--mushaf-note-color");
+  });
+}
+
+function clearMushafSelection() {
+  window.clearTimeout(verseHoldTimer);
+  verseActionGeneration += 1;
+  selectedMushafVerse = null;
+  elements.mushafActions.hidden = true;
+  elements.mushafNote.disabled = false;
+  elements.verses.querySelectorAll(".mushaf-selected").forEach((node) => node.classList.remove("mushaf-selected"));
+}
+
+function selectMushafVerse(key) {
+  if (!isMushafReader() || !pageVerseByKey(key)) return;
+  if (selectedMushafVerse === key) { clearMushafSelection(); return; }
+  clearMushafSelection();
+  selectedMushafVerse = key;
+  const ayah = Array.from(elements.verses.querySelectorAll(".mushaf-ayah")).find((node) => node.dataset.verseKey === key);
+  ayah?.classList.add("mushaf-selected");
+  elements.mushafSelectedKey.textContent = key;
+  elements.mushafNote.textContent = noteForVerse(key) ? "Изменить заметку" : "В заметки";
+  elements.mushafActions.hidden = false;
+  setMushafChrome(false);
+}
+
+async function noteSelectedMushafVerse() {
+  const key = selectedMushafVerse;
+  if (!key || !isMushafReader()) return;
+  const generation = ++verseActionGeneration;
+  elements.mushafNote.disabled = true;
+  elements.mushafNote.textContent = "Загрузка…";
+  const pageVerse = pageVerseByKey(key);
+  let verse = pageVerse;
+  try { verse = await resolveMushafVerse(key); } catch { /* Arabic note remains available. */ }
+  if (generation !== verseActionGeneration || !isMushafReader() || key !== selectedMushafVerse) return;
+  elements.mushafNote.disabled = false;
+  clearMushafSelection();
+  if (verse) openNoteDialog(key, null, verse);
+}
+
+async function openMushafTranslation(key) {
+  const verse = pageVerseByKey(key);
+  if (!verse || !isMushafReader()) return;
+  clearMushafSelection();
+  setMushafChrome(false);
+  const generation = ++translationGeneration;
+  elements.mushafTranslationKey.textContent = key;
+  elements.mushafTranslationArabic.textContent = verse.text_uthmani;
+  elements.mushafTranslationText.textContent = "Загрузка перевода…";
+  elements.mushafTranslationFootnote.hidden = true;
+  elements.mushafTranslationFootnote.replaceChildren();
+  if (!elements.mushafTranslation.open) elements.mushafTranslation.showModal();
+  try {
+    const resolved = await resolveMushafVerse(key);
+    if (generation !== translationGeneration || !elements.mushafTranslation.open) return;
+    const translation = resolved.translations?.find((item) => item.resource_id === CHECHEN_TRANSLATION_ID);
+    if (translation?.text) {
+      elements.mushafTranslationText.innerHTML = translation.text;
+      elements.mushafTranslationText.querySelectorAll("sup[foot_note]").forEach((marker) => {
+        marker.tabIndex = 0;
+        marker.setAttribute("role", "button");
+      });
+    } else elements.mushafTranslationText.textContent = "Чеченский перевод этого аята недоступен.";
+  } catch {
+    if (generation === translationGeneration && elements.mushafTranslation.open) {
+      elements.mushafTranslationText.textContent = "Не удалось загрузить перевод. Попробуйте ещё раз.";
+    }
+  }
+}
+
+async function openMushafTranslationFootnote(marker) {
+  const generation = translationGeneration;
+  const panel = elements.mushafTranslationFootnote;
+  panel.hidden = false;
+  panel.textContent = "Загрузка пояснения…";
+  try {
+    const html = await fetchFootnote(marker.getAttribute("foot_note"));
+    if (generation === translationGeneration && elements.mushafTranslation.open) panel.innerHTML = html;
+  } catch {
+    if (generation === translationGeneration && elements.mushafTranslation.open) panel.textContent = "Пояснение временно недоступно.";
+  }
 }
 
 function navigateToVerse(chapterId, verseKey) {
@@ -1148,6 +1283,22 @@ elements.navItems.forEach((button) => {
     setActiveView(view);
   });
 });
+elements.mushafNote.addEventListener("click", noteSelectedMushafVerse);
+elements.mushafCancel.addEventListener("click", clearMushafSelection);
+elements.mushafTranslationClose.addEventListener("click", () => elements.mushafTranslation.close());
+elements.mushafTranslation.addEventListener("close", () => { translationGeneration += 1; });
+elements.mushafTranslation.addEventListener("click", (event) => {
+  if (event.target === elements.mushafTranslation) elements.mushafTranslation.close();
+  const marker = event.target.closest("sup[foot_note]");
+  if (marker) openMushafTranslationFootnote(marker);
+});
+elements.mushafTranslation.addEventListener("keydown", (event) => {
+  const marker = event.target.closest("sup[foot_note]");
+  if (marker && (event.key === "Enter" || event.key === " ")) {
+    event.preventDefault();
+    openMushafTranslationFootnote(marker);
+  }
+});
 elements.noteDialogClose.addEventListener("click", closeNoteDialog);
 elements.noteForm.addEventListener("submit", (event) => {
   event.preventDefault();
@@ -1173,6 +1324,12 @@ elements.verses.addEventListener("click", (event) => {
       showQuranPage(state.activePage);
       return;
     }
+    const ayah = event.target.closest(".mushaf-ayah");
+    if (ayah) {
+      selectMushafVerse(ayah.dataset.verseKey);
+      return;
+    }
+    clearMushafSelection();
     const visible = document.body.classList.contains("mushaf-chrome-visible");
     setMushafChrome(!visible);
     return;
@@ -1197,6 +1354,7 @@ function suppressMushafTap() {
 }
 
 elements.verses.addEventListener("touchstart", (event) => {
+  window.clearTimeout(verseHoldTimer);
   swipeStart = null;
   if (state.readingMode !== "arabic" || state.activeView !== "reader") return;
   if (event.touches.length !== 1) {
@@ -1206,11 +1364,21 @@ elements.verses.addEventListener("touchstart", (event) => {
   }
   if (state.pageTransitioning) return;
   const touch = event.touches[0];
-  swipeStart = { x: touch.clientX, y: touch.clientY, id: touch.identifier, axis: null };
+  const ayah = event.target.closest(".mushaf-ayah");
+  const start = { x: touch.clientX, y: touch.clientY, id: touch.identifier, axis: null, key: ayah?.dataset.verseKey, held: false };
+  swipeStart = start;
+  if (start.key) verseHoldTimer = window.setTimeout(() => {
+    if (swipeStart === start && !start.axis && isMushafReader()) {
+      start.held = true;
+      suppressMushafTap();
+      openMushafTranslation(start.key);
+    }
+  }, 550);
 }, { passive: false });
 elements.verses.addEventListener("touchmove", (event) => {
   if (state.readingMode !== "arabic" || state.activeView !== "reader") return;
   if (event.touches.length !== 1) {
+    window.clearTimeout(verseHoldTimer);
     swipeStart = null;
     suppressMushafTap();
     if (event.cancelable) event.preventDefault();
@@ -1220,15 +1388,26 @@ elements.verses.addEventListener("touchmove", (event) => {
   const touch = event.touches[0];
   const dx = Math.abs(touch.clientX - swipeStart.x);
   const dy = Math.abs(touch.clientY - swipeStart.y);
+  if (Math.max(dx, dy) >= 10) window.clearTimeout(verseHoldTimer);
+  if (swipeStart.held) {
+    if (event.cancelable) event.preventDefault();
+    return;
+  }
   if (!swipeStart.axis && Math.max(dx, dy) >= 12) {
     swipeStart.axis = dx > dy * 1.2 ? "x" : "y";
   }
   if (swipeStart.axis === "x" && event.cancelable) event.preventDefault();
 }, { passive: false });
 elements.verses.addEventListener("touchend", (event) => {
+  window.clearTimeout(verseHoldTimer);
   const start = swipeStart;
   swipeStart = null;
   if (!start || state.readingMode !== "arabic" || state.activeView !== "reader") return;
+  if (start.held) {
+    suppressMushafTap();
+    if (event.cancelable) event.preventDefault();
+    return;
+  }
   const touch = Array.from(event.changedTouches).find((item) => item.identifier === start.id);
   if (!touch) return;
   const dx = touch.clientX - start.x;
@@ -1240,6 +1419,7 @@ elements.verses.addEventListener("touchend", (event) => {
   turnPage(dx > 0 ? 1 : -1);
 }, { passive: false });
 elements.verses.addEventListener("touchcancel", () => {
+  window.clearTimeout(verseHoldTimer);
   if (swipeStart) suppressMushafTap();
   swipeStart = null;
 }, { passive: true });
@@ -1247,11 +1427,18 @@ elements.verses.addEventListener("touchcancel", () => {
 ["gesturestart", "gesturechange", "gestureend"].forEach((type) => {
   elements.verses.addEventListener(type, (event) => {
     if (state.readingMode === "arabic" && state.activeView === "reader" && event.cancelable) {
+      window.clearTimeout(verseHoldTimer);
       swipeStart = null;
       suppressMushafTap();
       event.preventDefault();
     }
   }, { passive: false });
+});
+elements.verses.addEventListener("contextmenu", (event) => {
+  if (!isMushafReader()) return;
+  event.preventDefault();
+  const ayah = event.target.closest(".mushaf-ayah");
+  if (ayah && !swipeStart && !elements.mushafTranslation.open && !state.suppressPageTap) openMushafTranslation(ayah.dataset.verseKey);
 });
 elements.verses.addEventListener("keydown", (event) => {
   const marker = event.target.closest("sup[foot_note]");
@@ -1277,6 +1464,7 @@ document.addEventListener("keydown", (event) => {
     if (elements.noteDialog.open) closeNoteDialog();
     if (elements.russianDialog.open) closeRussianTranslation();
   }
+  if (elements.noteDialog.open || elements.mushafTranslation.open || elements.russianDialog.open || elements.updateDialog.open || event.target.matches?.("input, textarea")) return;
   if (state.readingMode === "arabic" && event.key === "ArrowRight") turnPage(1);
   if (state.readingMode === "arabic" && event.key === "ArrowLeft") turnPage(-1);
 });

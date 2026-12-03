@@ -7,7 +7,7 @@
     <meta name="description" content="Арабский текст Корана и чеченский перевод Магомеда Магомедова из Quran.com." />
     <title>Коран — чеченский перевод</title>
     <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
-    <link rel="stylesheet" href="./styles.css?v=20261203-12" />
+    <link rel="stylesheet" href="./styles.css?v=20261203-13" />
   </head>
   <body>
     <div class="app-shell">
@@ -153,6 +153,23 @@
       </article>
     </template>
 
+    <aside class="mushaf-actions" id="mushafActions" hidden aria-label="Действия с аятом">
+      <span class="mushaf-selected-key">Аят <span id="mushafSelectedKey"></span></span>
+      <button id="mushafNote" type="button">В заметки</button>
+      <button id="mushafCancel" type="button" aria-label="Снять выделение">×</button>
+    </aside>
+    <dialog class="russian-dialog mushaf-translation-dialog" id="mushafTranslation" aria-label="Перевод аята">
+      <div class="russian-dialog-content">
+        <header class="russian-dialog-head">
+          <div><p class="eyebrow">Аят <span id="mushafTranslationKey"></span></p><h2>Чеченский перевод</h2></div>
+          <button class="dialog-close" id="mushafTranslationClose" type="button" aria-label="Закрыть">×</button>
+        </header>
+        <p class="mushaf-translation-arabic" id="mushafTranslationArabic" lang="ar" dir="rtl"></p>
+        <div class="chechen-text" id="mushafTranslationText" lang="ce"></div>
+        <div class="mushaf-translation-footnote" id="mushafTranslationFootnote" hidden></div>
+        <p class="russian-translation-credit">Перевод: Магомед Магомедов</p>
+      </div>
+    </dialog>
     <dialog class="russian-dialog" id="russianDialog">
       <div class="russian-dialog-content">
         <header class="russian-dialog-head">
@@ -210,6 +227,6 @@
       </form>
     </dialog>
 
-    <script src="./app.js?v=20261203-12" defer></script>
+    <script src="./app.js?v=20261203-13" defer></script>
   </body>
 </html>

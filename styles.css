@@ -1559,3 +1559,66 @@ body.arabic-reading-mode.library-mode .bottom-nav {
 @media (max-width: 350px) {
   .bottom-nav-item { flex-direction: column; gap: 4px; padding: 6px 3px; }
 }
+
+
+/* Full-page verse selection does not change text metrics or page contents. */
+.mushaf-ayah { cursor: pointer; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
+.mushaf-ayah.mushaf-noted {
+  background: color-mix(in srgb, var(--mushaf-note-color, #d9b66f) 18%, transparent);
+  border-radius: .12em;
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+}
+.mushaf-ayah.mushaf-selected {
+  background: rgba(217,182,111,.26);
+  border-radius: .12em;
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+}
+.mushaf-actions {
+  position: fixed;
+  z-index: 85;
+  left: 50%;
+  bottom: max(16px, calc(env(safe-area-inset-bottom) + 10px));
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  max-width: calc(100% - 24px);
+  padding: 8px 10px;
+  background: #101010;
+  border: .5px solid var(--reader-gold);
+  border-radius: 16px;
+  color: var(--reader-gold-text);
+  box-shadow: 0 8px 28px #0009;
+  white-space: nowrap;
+}
+.mushaf-actions[hidden] { display: none; }
+.mushaf-actions button {
+  min-height: 40px;
+  padding: 0 12px;
+  border: .5px solid var(--reader-gold);
+  border-radius: 10px;
+  background: #1c1810;
+  color: var(--reader-gold-text);
+  font-size: 13px;
+}
+.mushaf-selected-key { font-size: 12px; }
+.mushaf-translation-dialog { border-color: var(--reader-gold); }
+.mushaf-translation-arabic {
+  font-family: "Geeza Pro", "Noto Naskh Arabic", serif;
+  font-size: 27px;
+  line-height: 1.8;
+  color: #fff;
+  border-bottom: .5px solid var(--reader-gold);
+  padding-bottom: 14px;
+}
+.mushaf-translation-footnote {
+  border: .5px solid var(--reader-gold);
+  padding: 12px;
+  margin-top: 12px;
+  border-radius: 10px;
+  line-height: 1.6;
+  font-size: 15px;
+}
+.mushaf-translation-dialog .chechen-text { line-height: 1.65; }
