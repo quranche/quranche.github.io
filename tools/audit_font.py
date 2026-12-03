@@ -29,3 +29,21 @@ for cp in [0x6d6,0x6d7,0x6d8,0x6d9,0x6da,0x6db,0x6df,0x6e0,0x6e2,0x6ec,0x25cc]:
     rec=RecordingPen();gs[name].draw(rec)
     bounds=BoundsPen(gs);gs[name].draw(bounds)
     print('GLYPH',hex(cp),name,'width',gs[name].width,'bounds',bounds.bounds,'contours',sum(op=='closePath' for op,args in rec.value),'components',[(op,args[0]) for op,args in rec.value if op=='addComponent'])
+
+import urllib.request
+for c,n in sorted(counts.items()):
+    name=cmap.get(ord(c))
+    if not name:continue
+    rec=RecordingPen();gs[name].draw(rec)
+    if name=='uni0600' or any(op=='addComponent' and args[0]=='uni0600' for op,args in rec.value):
+        print('PLACEHOLDER',hex(ord(c)),u.name(c,'?'),n,name)
+try:
+    url='https://api.quran.com/api/v4/verses/by_key/2:109?fields=text_uthmani,text_qpc_hafs&words=true&word_fields=text_uthmani,text_qpc_hafs'
+    obj=json.load(urllib.request.urlopen(urllib.request.Request(url,headers={'User-Agent':'Quranche-read-only-audit'}),timeout=30))['verse']
+    print('QPC_FIELDS',json.dumps({k:v for k,v in obj.items() if k.startswith('text_')},ensure_ascii=False))
+    for w in obj.get('words',[]):
+        if '\u06df' in w.get('text_uthmani',''):
+            print('QPC_WORD',json.dumps({k:v for k,v in w.items() if k.startswith('text_')},ensure_ascii=False))
+except Exception as e:print('QPC_ERROR',str(e))
+for name in f.getGlyphOrder():
+    if name in ['uni0600','uni06DF'] or 'zero' in name.lower():print('GLYPH_NAME',name)
