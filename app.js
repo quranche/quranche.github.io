@@ -1,5 +1,5 @@
 const CHECHEN_TRANSLATION_ID = 106;
-const CURRENT_APP_VERSION = "2026.12.03.24";
+const CURRENT_APP_VERSION = "2026.12.05.25";
 const LAST_SEEN_VERSION_KEY = "quran-chechen-last-seen-version";
 const ACCEPTED_UPDATE_KEY = "quran-chechen-accepted-update-v2";
 const BASMALA = "بِسْمِ ٱللَّهِ ٱلرَّحْمَـٰنِ ٱلرَّحِيمِ";
@@ -796,7 +796,12 @@ function setReadingMode(mode) {
   }
 }
 
+let translationReturnPosition = null;
 function setActiveView(view) {
+  const previousView = state.activeView;
+  if (previousView === "reader" && view !== "reader" && state.readingMode === "translation") {
+    translationReturnPosition = { chapter: state.activeChapter, top: window.scrollY, reader: elements.reader.scrollTop, verses: elements.verses.scrollTop };
+  }
   setTranslationChrome(true);
   clearMushafSelection();
   state.activeView = view;
@@ -822,13 +827,13 @@ function setActiveView(view) {
     closeMenu();
     renderNotes();
     document.title = "Заметки";
-    window.scrollTo({ top: 0, behavior: "smooth" });
+    window.scrollTo({ top: 0, behavior: "instant" });
   } else if (view === "bookmarks") {
     if (state.readingMode === "arabic") setMushafChrome(true, { autoHide: false });
     closeMenu();
     renderBookmarks();
     document.title = "Закладки";
-    window.scrollTo({ top: 0, behavior: "smooth" });
+    window.scrollTo({ top: 0, behavior: "instant" });
   } else {
     if (state.readingMode === "arabic") {
       document.title = `Страница ${state.activePage}`;
@@ -836,6 +841,15 @@ function setActiveView(view) {
     } else {
       const chapter = state.chapters.find((item) => item.id === state.activeChapter);
       if (chapter) document.title = surahDisplayName(chapter);
+      if (previousView !== "reader" && translationReturnPosition) {
+        const saved = translationReturnPosition;
+        translationReturnPosition = null;
+        if (saved.chapter === state.activeChapter && !state.pendingVerseKey) {
+          window.scrollTo({ top: saved.top, left: 0, behavior: "instant" });
+          elements.reader.scrollTop = saved.reader;
+          elements.verses.scrollTop = saved.verses;
+        }
+      }
     }
   }
 }
