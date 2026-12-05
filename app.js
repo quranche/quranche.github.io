@@ -1,5 +1,5 @@
 const CHECHEN_TRANSLATION_ID = 106;
-const CURRENT_APP_VERSION = "2026.12.05.25";
+const CURRENT_APP_VERSION = "2026.12.05.26";
 const LAST_SEEN_VERSION_KEY = "quran-chechen-last-seen-version";
 const ACCEPTED_UPDATE_KEY = "quran-chechen-accepted-update-v2";
 const BASMALA = "بِسْمِ ٱللَّهِ ٱلرَّحْمَـٰنِ ٱلرَّحِيمِ";
@@ -776,6 +776,7 @@ function updateReadingModeControls() {
 
 function setReadingMode(mode) {
   if ((mode !== "arabic" && mode !== "translation") || mode === state.readingMode) return;
+  saveTranslationPosition();
   setTranslationChrome(true);
   clearMushafSelection();
   state.readingMode = mode;
@@ -796,10 +797,31 @@ function setReadingMode(mode) {
   }
 }
 
+const READING_POSITION_KEY = "quranche-translation-position-v1";
+let translationPositionReady = false;
+function saveTranslationPosition() {
+  if (!translationPositionReady || state.readingMode !== "translation" || state.activeView !== "reader" || elements.reader.hidden) return;
+  const cards = elements.verses.querySelectorAll(".verse-card");
+  if (!cards.length) return;
+  const card = Array.from(cards).find(node => node.getBoundingClientRect().bottom > 0) || cards[cards.length - 1];
+  if (!card.dataset.verseKey.startsWith(state.activeChapter + ":")) return;
+  const position = { chapter: state.activeChapter, verse: card.dataset.verseKey, offset: card.getBoundingClientRect().top, top: window.scrollY, reader: elements.reader.scrollTop, verses: elements.verses.scrollTop };
+  try { localStorage.setItem(READING_POSITION_KEY, JSON.stringify(position)); } catch {}
+}
+function readTranslationPosition() {
+  try {
+    const p = JSON.parse(localStorage.getItem(READING_POSITION_KEY) || "null");
+    if (p && Number.isInteger(p.chapter) && p.chapter >= 1 && p.chapter <= 114 && typeof p.verse === "string" && /^\d+:\d+$/.test(p.verse) && p.verse.startsWith(p.chapter + ":") && Number.isFinite(p.offset)) return p;
+  } catch {}
+  return null;
+}
+window.addEventListener("pagehide", saveTranslationPosition);
+document.addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden") saveTranslationPosition(); });
 let translationReturnPosition = null;
 function setActiveView(view) {
   const previousView = state.activeView;
   if (previousView === "reader" && view !== "reader" && state.readingMode === "translation") {
+    saveTranslationPosition();
     translationReturnPosition = { chapter: state.activeChapter, top: window.scrollY, reader: elements.reader.scrollTop, verses: elements.verses.scrollTop };
   }
   setTranslationChrome(true);
@@ -1305,10 +1327,11 @@ async function openFootnote(marker) {
   }
 }
 
-async function showChapter(chapterId) {
+async function showChapter(chapterId, resumePosition = null) {
   const chapter = state.chapters.find((item) => item.id === chapterId);
   if (!chapter) return;
 
+  translationPositionReady = false;
   state.activeChapter = chapterId;
   renderChapterList();
   elements.title.textContent = surahDisplayName(chapter);
@@ -1327,7 +1350,22 @@ async function showChapter(chapterId) {
     if (controller.signal.aborted || state.requestController !== controller || chapterId !== state.activeChapter) return;
     const restoreVerse = state.pendingVerseKey && state.readingMode === "translation";
     renderVerses(verses);
-    if (!restoreVerse && state.readingMode === "translation") document.querySelector("#reader").scrollIntoView({ behavior: "instant", block: "start" });
+    if (state.readingMode === "translation") {
+      if (resumePosition && !restoreVerse) {
+        const card = elements.verses.querySelector('.verse-card[data-verse-key="' + resumePosition.verse + '"]');
+        if (card) {
+          window.scrollTo({top: resumePosition.top || 0, behavior:"instant"});
+          elements.reader.scrollTop = resumePosition.reader || 0;
+          elements.verses.scrollTop = resumePosition.verses || 0;
+          window.scrollTo({top: window.scrollY + card.getBoundingClientRect().top - resumePosition.offset, behavior:"instant"});
+        }
+      } else if (!restoreVerse) elements.reader.scrollIntoView({ behavior: "instant", block: "start" });
+      requestAnimationFrame(() => {
+        if (state.requestController !== controller || state.activeChapter !== chapterId) return;
+        translationPositionReady = true;
+        saveTranslationPosition();
+      });
+    }
   } catch (error) {
     if (error.name === "AbortError" || controller.signal.aborted || state.requestController !== controller) return;
     elements.verses.replaceChildren();
@@ -1625,6 +1663,7 @@ window.addEventListener("scroll", () => {
   bookmarkScrollFrame = requestAnimationFrame(() => {
     bookmarkScrollFrame = 0;
     updateBookmarkIndicators();
+    saveTranslationPosition();
   });
 }, { passive: true });
 window.addEventListener("hashchange", () => showChapter(chapterFromHash()));
@@ -1649,7 +1688,10 @@ async function init() {
       setMushafChrome(false);
       await showQuranPage(state.activePage);
     } else {
-      await showChapter(chapterFromHash());
+      const saved = readTranslationPosition();
+      const chapter = window.location.hash ? chapterFromHash() : (saved?.chapter || 1);
+      if ("scrollRestoration" in history) history.scrollRestoration = "manual";
+      await showChapter(chapter, saved?.chapter === chapter ? saved : null);
     }
   } catch (error) {
     elements.list.innerHTML = '<p class="empty-list">Список сур недоступен</p>';
