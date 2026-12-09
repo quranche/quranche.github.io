@@ -1,5 +1,5 @@
 const CHECHEN_TRANSLATION_ID = 106;
-const CURRENT_APP_VERSION = "2026.12.05.26";
+const CURRENT_APP_VERSION = "2026.12.09.27";
 const LAST_SEEN_VERSION_KEY = "quran-chechen-last-seen-version";
 const ACCEPTED_UPDATE_KEY = "quran-chechen-accepted-update-v2";
 const BASMALA = "بِسْمِ ٱللَّهِ ٱلرَّحْمَـٰنِ ٱلرَّحِيمِ";
@@ -793,7 +793,11 @@ function setReadingMode(mode) {
     showQuranPage(chapterPage);
   } else {
     setMushafChrome(true, { autoHide: false });
-    showChapter(state.activeChapter);
+    // Quran pages may change activeChapter independently of the translation reader.
+    const saved = readTranslationPosition();
+    const chapterId = saved?.chapter || state.activeChapter;
+    if (saved) history.replaceState(null, "", "#" + chapterId);
+    showChapter(chapterId, saved);
   }
 }
 
@@ -1361,7 +1365,7 @@ async function showChapter(chapterId, resumePosition = null) {
         }
       } else if (!restoreVerse) elements.reader.scrollIntoView({ behavior: "instant", block: "start" });
       requestAnimationFrame(() => {
-        if (state.requestController !== controller || state.activeChapter !== chapterId) return;
+        if (state.requestController !== controller || state.activeChapter !== chapterId || state.readingMode !== "translation" || state.activeView !== "reader") return;
         translationPositionReady = true;
         saveTranslationPosition();
       });
