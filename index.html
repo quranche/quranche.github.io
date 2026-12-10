@@ -61,6 +61,7 @@
             </div>
             <button class="icon-button sidebar-close" id="closeSidebar" type="button" aria-label="Закрыть список сур">×</button>
           </div>
+          <button id="offlineOpen" type="button" style="border:1px solid var(--reader-gold,#d9b66f);border-radius:10px;background:transparent;color:var(--reader-gold-text,#d9b66f);min-height:38px;flex-shrink:0;cursor:pointer">Офлайн-режим</button>
           <nav class="surah-list" id="surahList" aria-live="polite"></nav>
         </aside>
 
@@ -227,6 +228,20 @@
       </form>
     </dialog>
 
-    <script src="./app.js?v=20261209-27" defer></script>
+    <dialog class="update-dialog" id="offlineDialog" aria-labelledby="offlineTitle">
+      <div class="update-dialog-content">
+        <header class="update-dialog-head">
+          <div><p class="eyebrow">quranche</p><h2 id="offlineTitle">Коран без интернета</h2></div>
+          <button class="dialog-close" id="offlineClose" type="button" aria-label="Закрыть">×</button>
+        </header>
+        <p id="offlineStatus" class="update-dialog-description" role="status" aria-live="polite">Проверка загрузки…</p>
+        <progress id="offlineProgress" value="0" max="1" style="width:100%;accent-color:var(--reader-gold,#d9b66f)" hidden aria-label="Прогресс загрузки"></progress>
+        <button class="update-app-button" id="offlineStart" type="button">Загрузить Коран</button>
+        <button class="update-app-button" id="offlineRemove" type="button" style="background:transparent;color:var(--ink);border:1px solid var(--line)" hidden>Удалить загрузку</button>
+        <p style="font-size:12px;color:var(--muted)">Держите приложение открытым во время загрузки. Удаление загрузки не затрагивает заметки и закладки.</p>
+      </div>
+    </dialog>
+    <script src="./offline.js?v=20261210-28" defer></script>
+    <script src="./app.js?v=20261210-28" defer></script>
   </body>
 </html>

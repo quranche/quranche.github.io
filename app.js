@@ -1,5 +1,5 @@
 const CHECHEN_TRANSLATION_ID = 106;
-const CURRENT_APP_VERSION = "2026.12.09.27";
+const CURRENT_APP_VERSION = "2026.12.10.28";
 const LAST_SEEN_VERSION_KEY = "quran-chechen-last-seen-version";
 const ACCEPTED_UPDATE_KEY = "quran-chechen-accepted-update-v2";
 const BASMALA = "بِسْمِ ٱللَّهِ ٱلرَّحْمَـٰنِ ٱلرَّحِيمِ";
@@ -239,12 +239,7 @@ function compareAppVersions(a, b) {
 }
 
 async function reloadAppVersion(version) {
-  try {
-    if ("caches" in window) {
-      const cacheNames = await caches.keys();
-      await Promise.all(cacheNames.map((name) => caches.delete(name)));
-    }
-  } catch {}
+  await window.quranOffline?.prepareUpdate();
   const url = new URL("./index.html", window.location.href);
   url.hash = window.location.hash;
   url.searchParams.set("v", version);
@@ -288,8 +283,14 @@ async function applyAppUpdate() {
   }
   elements.updateAppButton.disabled = true;
   elements.updateAppButton.textContent = "Обновление…";
-  localStorage.setItem(ACCEPTED_UPDATE_KEY, pendingAppVersion);
-  await reloadAppVersion(pendingAppVersion);
+  try {
+    localStorage.setItem(ACCEPTED_UPDATE_KEY, pendingAppVersion);
+    await reloadAppVersion(pendingAppVersion);
+  } catch {
+    localStorage.removeItem(ACCEPTED_UPDATE_KEY);
+    elements.updateAppButton.disabled = false;
+    elements.updateAppButton.textContent = "Повторить обновление";
+  }
 }
 
 async function loadChapters() {
@@ -1649,7 +1650,7 @@ document.addEventListener("keydown", (event) => {
     if (elements.noteDialog.open) closeNoteDialog();
     if (elements.russianDialog.open) closeRussianTranslation();
   }
-  if (elements.noteDialog.open || elements.mushafTranslation.open || elements.russianDialog.open || elements.updateDialog.open || event.target.matches?.("input, textarea")) return;
+  if (elements.noteDialog.open || elements.mushafTranslation.open || elements.russianDialog.open || elements.updateDialog.open || document.getElementById("offlineDialog")?.open || event.target.matches?.("input, textarea")) return;
   if (state.readingMode === "arabic" && event.key === "ArrowRight") turnPage(1);
   if (state.readingMode === "arabic" && event.key === "ArrowLeft") turnPage(-1);
 });
