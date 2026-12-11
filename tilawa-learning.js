@@ -173,7 +173,7 @@
     if(t.retryKeys&&spanStart!==undefined){
       for(let n=spanStart;n<=i;n++){
         const key=learning.words[n].key;
-        if(t.retryKeys.has(key))t.retryEvidence.add(key);
+        if(t.retryKeys.has(key)&&(n===i||o.per===0))t.retryEvidence.add(key);
       }
     }
     if(i===t.segmentEnd && t.reachedEndAt==null)t.reachedEndAt=t.audioMs??0;

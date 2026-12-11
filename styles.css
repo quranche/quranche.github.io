@@ -2338,3 +2338,6 @@ body.learning-mode #learningErrors { border:0;border-radius:18px;padding:3px 7px
 .learning-journal-expected[lang=ar] {font-family:"QuranUthmanicHafs",serif;font-size:26px;line-height:1.9;color:var(--reader-gold-text);}
 .learning-journal-expected {font-size:13px;overflow-wrap:anywhere;}
 .learning-journal-phones {margin:4px 0;font-size:14px;overflow-wrap:anywhere;}
+
+.learning-journal-context {font-family:"QuranUthmanicHafs",serif;font-size:23px;line-height:1.9;border-top:1px solid var(--line);margin-top:5px;padding-top:5px;}
+.learning-journal-target {background:transparent;color:#32945d;font:inherit;}

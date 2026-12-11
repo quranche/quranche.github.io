@@ -942,7 +942,7 @@ function recordLearningIssue(t,e,word){
   const id=t.journalSegment+":"+e.id;
   const previous=learningJournal.find(x=>x.id===id);
   if(previous){if(e.state==="resolved")previous.corrected=true;saveLearningJournal();return;}
-  learningJournal.unshift({id,key:word.key,page:learning.page,kind:e.errorClass||"unknown",time:Date.now(),expected:word.node.textContent||"",expectedPhones:typeof e.expected==="string"?e.expected.slice(0,300):"",observed:typeof e.observed==="string"?e.observed.slice(0,300):"",corrected:e.state==="resolved"});
+  learningJournal.unshift({id,key:word.key,page:learning.page,kind:e.errorClass||"unknown",time:Date.now(),expected:word.node.textContent||"",context:word.node.closest(".mushaf-ayah-text")?.textContent||"",expectedPhones:typeof e.expected==="string"?e.expected.slice(0,300):"",observed:typeof e.observed==="string"?e.observed.slice(0,300):"",corrected:e.state==="resolved"});
   learningJournal=learningJournal.slice(0,500);saveLearningJournal();
 }
 function correctLearningIssue(key){
@@ -968,6 +968,17 @@ function renderLearningJournal(){
     const expected=el("div","learning-journal-expected",hide?"Скрыто до исправления или остановки чтения":item.expected||"Недоступно");
     if(!hide){expected.dir="rtl";expected.lang="ar";}
     card.append(el("span","learning-journal-label","Ожидалось"),expected);
+    if(!hide&&item.context){
+      const context=el("div","learning-journal-context","");context.dir="rtl";context.lang="ar";
+      let n=0,cursor=0;
+      for(const token of item.context.matchAll(/\S+/gu)){
+        context.append(document.createTextNode(item.context.slice(cursor,token.index)));
+        if(/\p{L}/u.test(token[0])&&++n===Number(word))context.append(el("mark","learning-journal-target",token[0]));
+        else context.append(document.createTextNode(token[0]));
+        cursor=token.index+token[0].length;
+      }
+      context.append(document.createTextNode(item.context.slice(cursor)));card.append(context);
+    }
     if(!hide&&item.expectedPhones)card.append(el("p","learning-journal-phones","Ожидаемые фонемы: "+item.expectedPhones));
     card.append(el("span","learning-journal-label","Распознано (фонемы)"),el("p","learning-journal-phones",item.observed||"Движок не передал распознанные звуки"));
     journalList.append(card);
