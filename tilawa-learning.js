@@ -122,7 +122,7 @@
       if(old && ["confirmed","resolved","uncertain"].includes(old.state))return;
       t.issues.set(e.id,{key:k,state:e.state,time:e.timeMs,due:!!e.due});
       if(e.state==="suspected"||e.state==="confirmed"){
-        t.blocked.add(k);t.correct.delete(k);
+        t.blocked.add(k);t.correct.delete(k);t.retryEvidence?.delete(k);
         learning.pending.add(k);learning.words[i].hint=false;
         t.errorTime.set(k,e.timeMs);
         if(e.due)learning.due.add(k);
@@ -134,6 +134,7 @@
           learning.errors.add(k);learning.history.add(k);
           try{navigator.vibrate?.(45);}catch{}
           storeLearningHistory();
+          recordLearningIssue(t,e,learning.words[i]);
           const kind=e.errorClass||"";
           lesson.Status.textContent=kind==="wrong_word"?"Неправильное слово · повторите":kind==="added_word"?"Лишнее слово · повторите":kind==="omitted_word"||kind==="skipped_passage"?"Пропуск · повторите":kind==="short_vowel"?"Огласовка · повторите":kind.startsWith("consonant_")?"Произношение буквы · повторите":"Произношение · повторите";
         }
@@ -146,7 +147,7 @@
           // Resolved means corrected. Uncertain is not a mistake: never leave a phantom blocking issue.
           if(e.state==="resolved" || !learning.errors.has(k)){
             learning.pending.delete(k);t.blocked.delete(k);t.errorTime.delete(k);
-            if(e.state==="resolved")lesson.Status.textContent="Слушаю чтение · офлайн";
+            if(e.state==="resolved"){correctLearningIssue(k);lesson.Status.textContent="Слушаю чтение · офлайн";}
           }
         }
       }
@@ -168,6 +169,13 @@
     const spanStart=t.index.get(keyOf(o.span?.start));
     if(spanStart!==undefined)for(let n=spanStart;n<=i;n++)learning.withdrawn.delete(learning.words[n].key);
     t.lastMatch={index:i,clean:o.per===0,time:e.timeMs};
+    if(i===t.segmentEnd)t.endMatch=t.lastMatch;
+    if(t.retryKeys&&spanStart!==undefined){
+      for(let n=spanStart;n<=i;n++){
+        const key=learning.words[n].key;
+        if(t.retryKeys.has(key))t.retryEvidence.add(key);
+      }
+    }
     if(i===t.segmentEnd && t.reachedEndAt==null)t.reachedEndAt=t.audioMs??0;
     // Exact fresh evidence of the word itself, not a cursor jump or a later word, can clear a blocked word.
     const lo=t.index.get(keyOf(o.span?.start)), hi=t.index.get(keyOf(o.span?.end));
@@ -177,7 +185,7 @@
         const activeIssue=[...t.issues.values()].some(x=>x.key===k&&x.state==="suspected");
         if(!activeIssue){
           lesson.Status.textContent="Слушаю чтение · офлайн";
-          learning.pending.delete(k);learning.due.delete(k);t.blocked.delete(k);t.errorTime.delete(k);
+          learning.pending.delete(k);learning.due.delete(k);t.blocked.delete(k);t.errorTime.delete(k);correctLearningIssue(k);
           if(!learning.errors.has(k)){learning.history.delete(k);learning.prior.delete(k);storeLearningHistory();}
         }
       }
@@ -191,13 +199,14 @@
   // One live microphone transport; only recognition sessions rotate. Audio pushes are serialized,
   // so page loading cannot feed a disposed session or lose queued microphone blocks.
   const policy={confirm:{after:"next-word"},countSelfCorrections:true,minConfidence:0.6,pronunciation:true};
-  function beginSegment(t,start){
+  function beginSegment(t,start,{retry=false}={}){
     const [surah,ayah]=learning.words[start].key.split(":").map(Number);
     let from=start;while(from>0&&learning.words[from-1].key.startsWith(surah+":"+ayah+":"))from--;
     let end=start;while(end+1<learning.words.length&&learning.words[end+1].key.startsWith(surah+":"))end++;
     t.session=engine.startMemorization({surah,fromAyah:ayah,toAyah:Number(learning.words[end].key.split(":")[1])},policy);
     t.generation=learning.generation;t.index=new Map(learning.words.slice(from,end+1).map((w,i)=>[w.key,from+i]));
-    t.segmentEnd=end;t.lastMatch=null;t.reachedEndAt=null;t.audioMs=0;t.quietMs=0;t.blocked=new Set(learning.pending);t.correct=new Set();
+    t.segmentEnd=end;t.lastMatch=null;t.endMatch=null;t.reachedEndAt=null;t.audioMs=0;t.quietMs=0;t.blocked=new Set(learning.pending);
+    t.retryKeys=retry?new Set(learning.pending):new Set();t.retryEvidence=new Set();t.journalSegment=Date.now().toString(36)+"-"+Math.random().toString(36).slice(2);t.correct=new Set();
     t.issues=new Map();t.errorTime=new Map();t.countedMistakes=new Set();
     learning.reading=learning.words[start].key;
     t.unsubscribe=t.session.subscribe(e=>onEvent(t,e));
@@ -208,12 +217,25 @@
     for(const k of t.correct)if(!t.blocked.has(k)&&!learning.errors.has(k)){learning.history.delete(k);learning.prior.delete(k);}
     storeLearningHistory();
   }
+  function settleRetry(t){
+    // Fresh declared-ayah pass: accept only covered words without a new unresolved or uncertain checker event.
+    // Whole-span PER is not a per-word verdict; a fresh complete pass can correct old false positives.
+    if(!completion(t)||!t.retryKeys)return;
+    for(const k of t.retryKeys){
+      if(!t.retryEvidence.has(k))continue;
+      const disputed=[...t.issues.values()].some(x=>x.key===k&&x.state!=="resolved");
+      if(disputed)continue;
+      learning.pending.delete(k);learning.withdrawn.delete(k);learning.due.delete(k);t.blocked.delete(k);correctLearningIssue(k);
+    }
+    refreshLearning();
+  }
   async function finishSegment(t){
     const s=t.session;if(!s)return;
-    try{if(s.state==="active")await s.end();}finally{finishHistory(t);t.unsubscribe?.();s.dispose();t.session=null;}
+    try{if(s.state==="active")await s.end();settleRetry(t);}finally{finishHistory(t);t.unsubscribe?.();s.dispose();t.session=null;}
   }
   function completion(t){
-    return !!t.lastMatch && t.lastMatch.index===t.segmentEnd && learning.cursor>=t.segmentEnd+1 && learning.words.length>0;
+    const match=t.endMatch||t.lastMatch;
+    return !!match && match.index===t.segmentEnd && learning.cursor>=t.segmentEnd+1 && learning.words.length>0;
   }
   function shouldFinalize(t){
     if(!completion(t))return !!t.lastMatch && t.lastMatch.index===t.segmentEnd-1 && t.quietMs>=1500;
@@ -237,10 +259,10 @@
     // end() may produce a late error. Stay on the page and listen again at the outstanding ayah.
     if(learning.pending.size||learning.withdrawn.size){
       const index=learning.words.findIndex(w=>learning.pending.has(w.key)||learning.withdrawn.has(w.key));
-      beginSegment(t,Math.max(0,index));lesson.Status.textContent="Повторите отмеченное место";setLearningChrome(true);return;
+      beginSegment(t,Math.max(0,index),{retry:true});lesson.Status.textContent="Повторите аят целиком с начала";setLearningChrome(true);return;
     }
     // A buffered final word may appear only in end(). Without it, stay on the page.
-    if(!completion(t)){beginSegment(t,Math.min(learning.cursor,t.segmentEnd));lesson.Status.textContent="Повторите последние слова";setLearningChrome(true);return;}
+    if(!completion(t)){beginSegment(t,Math.min(learning.cursor,t.segmentEnd),{retry:true});lesson.Status.textContent="Повторите последний аят целиком";setLearningChrome(true);return;}
     if(next<learning.words.length){beginSegment(t,next);return;}
     if(learning.page>=MAX_QURAN_PAGE){
       t.finished=true;learning.reading=null;refreshLearning();lesson.Status.textContent="Коран прочитан · нажмите «Стоп»";setLearningChrome(true);return;
@@ -278,7 +300,7 @@
       finally{
         if(take===t){
           if(t.session){t.unsubscribe?.();t.session.dispose();}
-          take=null;learning.reading=null;learning.due.clear();refreshLearning();refresh();
+          take=null;learning.reading=null;learning.due.clear();refreshLearning();refresh();if(document.getElementById("learningJournal").open)renderLearningJournal();
           if(state.activeView==="learning")lesson.Status.textContent=t.failed?"Распознавание прервано.":"Чтение остановлено";
         }
       }
@@ -296,7 +318,7 @@
       const start=pendingIndex>=0?pendingIndex:Math.min(learning.cursor,learning.words.length-1);
       t={prepared,session:null,queue:Promise.resolve(),microphone:null,failed:false,finished:false,stopRequested:false,stats:Object.create(null)};
       learning.revealed=false;learning.words.forEach(w=>{w.hint=false;});
-      take=t;beginSegment(t,start);
+      take=t;beginSegment(t,start,{retry:pendingIndex>=0});
       // The SDK microphone keeps a reference to this transport rather than a single page session.
       const transport={
         get state(){return t.stopRequested?"ending":"active";},

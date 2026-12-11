@@ -2318,3 +2318,23 @@ body.learning-mode #learningPage .mushaf-page { padding-top:max(clamp(24px,6svh,
 body.learning-mode #learningPage .mushaf-page-text { align-self:stretch; align-content:start; width:100%;min-width:0;min-height:0;max-height:none; font-size:clamp(28px,9vw,46px);line-height:1.9; overflow:visible; }
 body.learning-mode #learningPage .mushaf-page[data-page-number="1"] .mushaf-page-text,body.learning-mode #learningPage .mushaf-page[data-page-number="2"] .mushaf-page-text { align-content:center; }
 @media(orientation:landscape){body.learning-mode #learningPage .mushaf-page-text {overflow:auto;}}
+
+/* Local error history: compact counter opens a bottom sheet, without changing Quran layout. */
+body.learning-mode #learningErrors { border:0;border-radius:18px;padding:3px 7px;font:inherit;font-size:11px;line-height:1.4;cursor:pointer;background:#934452;color:#fff; }
+.learning-journal { position:fixed;inset:auto 0 0;margin:0 auto;width:min(600px,100%);max-width:100%;height:min(78dvh,740px);max-height:90dvh;padding:14px 18px max(16px,env(safe-area-inset-bottom));border:1px solid var(--line);border-radius:24px 24px 0 0;background:var(--surface);color:var(--ink);box-sizing:border-box; }
+.learning-journal[open] { display:flex;flex-direction:column;gap:12px; }
+.learning-journal::backdrop {background:rgba(0,0,0,.60);}
+.learning-journal-head {display:flex;align-items:center;justify-content:space-between;gap:12px;}
+.learning-journal-head h2 {margin:3px 0;font-size:21px;}
+.learning-journal-filter {display:flex;gap:8px;}
+.learning-journal-filter button {border:1px solid var(--line);border-radius:12px;background:var(--surface);color:var(--ink);font:inherit;font-size:13px;padding:9px 12px;}
+.learning-journal-filter button[aria-pressed=true] {border-color:var(--reader-gold);color:var(--reader-gold-text);}
+.learning-journal-list {flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;}
+.learning-journal-entry {padding:12px 0;border-bottom:1px solid var(--line);}
+.learning-journal-entry-head {display:flex;justify-content:space-between;gap:8px;align-items:baseline;font-size:14px;}
+.learning-journal-entry-head span,.learning-journal-meta,.learning-journal-label,.learning-journal-note,.learning-journal-empty {color:var(--muted);font-size:12px;}
+.learning-journal-meta,.learning-journal-note {margin:5px 0;}
+.learning-journal-label {display:block;margin-top:8px;}
+.learning-journal-expected[lang=ar] {font-family:"QuranUthmanicHafs",serif;font-size:26px;line-height:1.9;color:var(--reader-gold-text);}
+.learning-journal-expected {font-size:13px;overflow-wrap:anywhere;}
+.learning-journal-phones {margin:4px 0;font-size:14px;overflow-wrap:anywhere;}

@@ -1,5 +1,5 @@
 const CHECHEN_TRANSLATION_ID = 106;
-const CURRENT_APP_VERSION = "2026.12.12.39";
+const CURRENT_APP_VERSION = "2026.12.12.40";
 const LAST_SEEN_VERSION_KEY = "quran-chechen-last-seen-version";
 const ACCEPTED_UPDATE_KEY = "quran-chechen-accepted-update-v2";
 const BASMALA = "بِسْمِ ٱللَّهِ ٱلرَّحْمَـٰنِ ٱلرَّحِيمِ";
@@ -917,12 +917,66 @@ function setActiveView(view) {
 // Separate learning page and local word-level self-check history.
 const LEARNING_HISTORY_KEY = "quranche-learning-errors-v1";
 const LEARNING_PAGE_KEY = "quranche-learning-page-v1";
+const LEARNING_JOURNAL_KEY = "quranche-learning-journal-v1";
 const learning = { page: 0, chapter: 1, generation: 0, words: [], cursor: 0, errors: new Set(), errorCount: 0, pending: new Set(), withdrawn: new Set(), due: new Set(), reading: null, prior: new Set(), revealed: false, hints: true, history: new Set() };
 try {
   const saved = JSON.parse(localStorage.getItem(LEARNING_HISTORY_KEY) || "[]");
   if (Array.isArray(saved)) learning.history = new Set(saved.filter(key => typeof key === "string" && /^\d+:\d+:\d+$/.test(key)));
 } catch {}
 const lesson = Object.fromEntries(["Menu","Page","Status","Errors","Progress","Reveal","Hints","Reset"].map(key => [key, document.getElementById("learning" + key)]));
+let learningJournal=[];
+try {
+  const saved=JSON.parse(localStorage.getItem(LEARNING_JOURNAL_KEY)||"[]");
+  if(Array.isArray(saved))learningJournal=saved.filter(x=>x&&typeof x.key==="string"&&/^\d+:\d+:\d+$/.test(x.key)&&Number.isInteger(x.page)&&typeof x.id==="string").slice(0,500);
+}catch{}
+const journalDialog=document.getElementById("learningJournal"),journalList=document.getElementById("learningJournalList");
+let journalAll=false;
+function learningErrorLabel(kind){
+  return ({wrong_word:"Неправильное слово",added_word:"Лишние слова",omitted_word:"Пропущенное слово",skipped_passage:"Пропуск отрывка",short_vowel:"Огласовка",missing_shadda:"Шадда",madd_natural:"Мадд",tafkheem:"Тафхим",ghunna:"Гунна",qalqalah:"Калькаля"})[kind]||(String(kind).startsWith("consonant_")?"Произношение буквы":"Произношение");
+}
+function saveLearningJournal(){
+  try{localStorage.setItem(LEARNING_JOURNAL_KEY,JSON.stringify(learningJournal));}catch{}
+  if(journalDialog.open)renderLearningJournal();
+}
+function recordLearningIssue(t,e,word){
+  const id=t.journalSegment+":"+e.id;
+  const previous=learningJournal.find(x=>x.id===id);
+  if(previous){if(e.state==="resolved")previous.corrected=true;saveLearningJournal();return;}
+  learningJournal.unshift({id,key:word.key,page:learning.page,kind:e.errorClass||"unknown",time:Date.now(),expected:word.node.textContent||"",expectedPhones:typeof e.expected==="string"?e.expected.slice(0,300):"",observed:typeof e.observed==="string"?e.observed.slice(0,300):"",corrected:e.state==="resolved"});
+  learningJournal=learningJournal.slice(0,500);saveLearningJournal();
+}
+function correctLearningIssue(key){
+  let changed=false;
+  for(const item of learningJournal)if(item.key===key&&!item.corrected){item.corrected=true;changed=true;}
+  if(changed)saveLearningJournal();
+}
+function renderLearningJournal(){
+  document.getElementById("learningJournalPage").setAttribute("aria-pressed",String(!journalAll));
+  document.getElementById("learningJournalAll").setAttribute("aria-pressed",String(journalAll));
+  journalList.replaceChildren();
+  const items=learningJournal.filter(x=>journalAll||x.page===learning.page);
+  const el=(tag,cls,value)=>{const n=document.createElement(tag);if(cls)n.className=cls;n.textContent=value;return n;};
+  if(!items.length){journalList.append(el("p","learning-journal-empty","Пока нет зарегистрированных ошибок."));return;}
+  for(const item of items){
+    const card=document.createElement("article");card.className="learning-journal-entry";
+    const [surah,ayah,word]=item.key.split(":");
+    const header=el("div","learning-journal-entry-head","");
+    header.append(el("strong","",surah+":"+ayah+" · "+learningErrorLabel(item.kind)),el("span","",item.corrected?"Исправлено":"Отмечено"));
+    card.append(header,el("p","learning-journal-meta","Страница "+item.page+" · слово "+word+" · "+new Date(item.time).toLocaleString()));
+    // Opening the journal is not permission to reveal an outstanding answer while the microphone is active.
+    const hide=window.quranTilawa?.active()&&!item.corrected;
+    const expected=el("div","learning-journal-expected",hide?"Скрыто до исправления или остановки чтения":item.expected||"Недоступно");
+    if(!hide){expected.dir="rtl";expected.lang="ar";}
+    card.append(el("span","learning-journal-label","Ожидалось"),expected);
+    if(!hide&&item.expectedPhones)card.append(el("p","learning-journal-phones","Ожидаемые фонемы: "+item.expectedPhones));
+    card.append(el("span","learning-journal-label","Распознано (фонемы)"),el("p","learning-journal-phones",item.observed||"Движок не передал распознанные звуки"));
+    journalList.append(card);
+  }
+}
+lesson.Errors.addEventListener("click",()=>{journalAll=false;renderLearningJournal();if(!journalDialog.open)journalDialog.showModal();});
+document.getElementById("learningJournalClose").addEventListener("click",()=>journalDialog.close());
+document.getElementById("learningJournalPage").addEventListener("click",()=>{journalAll=false;renderLearningJournal();});
+document.getElementById("learningJournalAll").addEventListener("click",()=>{journalAll=true;renderLearningJournal();});
 function storeLearningHistory() {
   try { localStorage.setItem(LEARNING_HISTORY_KEY, JSON.stringify([...learning.history])); }
   catch { lesson.Status.textContent = "Не удалось сохранить историю ошибок на устройстве."; }
@@ -938,6 +992,7 @@ function refreshLearning() {
     word.node.setAttribute("aria-hidden", String(!visible));
   }
   lesson.Errors.textContent = "Ошибки: " + learning.errorCount + (learning.due.size ? " · проверка: " + learning.due.size : "");
+  lesson.Errors.setAttribute("aria-label","Журнал ошибок. На этой странице: "+learning.errorCount);
   const verified = learning.words.slice(0, learning.cursor).filter(w => !learning.pending.has(w.key)&&!learning.withdrawn.has(w.key)).length;
   lesson.Progress.textContent = "Проверено: " + verified + " / " + learning.words.length;
   lesson.Reveal.setAttribute("aria-pressed", String(learning.revealed));

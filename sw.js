@@ -1,10 +1,10 @@
 "use strict";
-const VERSION = "2026.12.12.39";
+const VERSION = "2026.12.12.40";
 const SHELL_CACHE = "quranche-shell-" + VERSION;
 const DATA_CACHE = "quranche-data-a19405b1b738446f8ca8b88670c595b2170ec1c1";
 const ROOT = self.registration.scope;
 const TILAWA_CACHE = "quranche-tilawa-lite-2.4.0-v1";
-const SHELL = ["index.html","theme-init.js?v=20261205-26","styles.css?v=20261212-39","app.js?v=20261212-39","offline.js?v=20261212-39","tilawa-learning.js?v=20261212-39","offline-manifest.json?v=20261210-28","manifest.webmanifest","quranche-icon.png","fonts/AmiriQuran-Regular.ttf","fonts/UthmanicHafs1Ver18-display.woff2","fonts/UthmanicHafs1Ver18.woff2"];
+const SHELL = ["index.html","theme-init.js?v=20261205-26","styles.css?v=20261212-40","app.js?v=20261212-40","offline.js?v=20261212-40","tilawa-learning.js?v=20261212-40","offline-manifest.json?v=20261210-28","manifest.webmanifest","quranche-icon.png","fonts/AmiriQuran-Regular.ttf","fonts/UthmanicHafs1Ver18-display.woff2","fonts/UthmanicHafs1Ver18.woff2"];
 const urlFor = path => new URL(path, ROOT).href;
 self.addEventListener("install", event => {
   event.waitUntil((async () => {

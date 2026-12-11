@@ -9,7 +9,7 @@ const words=Array.from({length:5},(_,i)=>{const classes=new Set();return {key:'2
 const learning={words,cursor:0,errors:new Set(),errorCount:0,pending:new Set(),withdrawn:new Set(),due:new Set(),reading:null,prior:new Set(),history:new Set(),hints:true,revealed:false,generation:1,page:2};
 let saves=0,vibrations=0;
 const take={generation:1,index:new Map(words.map((w,i)=>[w.key,i])),blocked:new Set(),correct:new Set(),issues:new Map(),errorTime:new Map(),countedMistakes:new Set()};
-const ctx=vm.createContext({learning,lesson,take,state:{activeView:'learning'},window:{quranTilawa:{active:()=>true}},navigator:{vibrate(){vibrations++;}},MAX_QURAN_PAGE:604,keyOf:r=>r&&r.surah+':'+r.ayah+':'+r.word,storeLearningHistory(){saves++;}});
+const ctx=vm.createContext({learning,lesson,take,state:{activeView:'learning'},window:{quranTilawa:{active:()=>true}},navigator:{vibrate(){vibrations++;}},MAX_QURAN_PAGE:604,keyOf:r=>r&&r.surah+':'+r.ayah+':'+r.word,storeLearningHistory(){saves++;},recordLearningIssue(){},correctLearningIssue(){}});
 vm.runInContext(read(app,'function refreshLearning()','function resetLearningPass()')+read(ai,'  function onEvent(t,e){','  async function stop(){'),ctx);
 const ref=word=>({surah:2,ayah:1,word});
 const pos=(word,timeMs,per=0,start=word)=>ctx.onEvent(take,{type:'position',state:'locked',timeMs,expected:ref(word),observed:[{word:ref(word),span:{start:ref(start),end:ref(word)},confidence:.95,per}]});
@@ -65,10 +65,10 @@ console.log('PASS: actual rotation advances once, starts next segment, blocks la
 
 learning.pending.clear();learning.withdrawn.clear();learning.cursor=5;take.segmentEnd=4;take.lastMatch={index:4,clean:false};take.reachedEndAt=1000;take.audioMs=1300;take.quietMs=100;
 assert(!ctx.shouldFinalize(take));take.audioMs=1500;take.quietMs=500;assert(ctx.shouldFinalize(take));
-take.lastMatch.index=3;assert(!ctx.shouldFinalize(take),'do not turn before last word');
+take.endMatch=null;take.lastMatch.index=3;assert(!ctx.shouldFinalize(take),'do not turn before last word');
 console.log('PASS: nonzero span PER can complete on pause; incomplete page cannot; uncertain issues do not permanently block; late confirmed errors remain blocked.');
 
-take.lastMatch={index:3,clean:true};take.segmentEnd=4;take.quietMs=1500;assert(ctx.shouldFinalize(take),'flush a buffered final word after a long pause');
+take.endMatch=null;take.lastMatch={index:3,clean:true};take.segmentEnd=4;take.quietMs=1500;assert(ctx.shouldFinalize(take),'flush a buffered final word after a long pause');
 learning.pending.clear();learning.withdrawn.clear();learning.cursor=4;take.session={state:'active',async end(){},dispose(){}};
 await ctx.advance(take);assert.deepEqual(pageCalls,[3],'flush must not turn a genuinely unfinished page');
 console.log('PASS: flush near page end without inventing a final word.');
@@ -77,3 +77,11 @@ learning.pending.clear();learning.withdrawn.clear();learning.cursor=0;
 ctx.onEvent(take,{type:'position',state:'locked',timeMs:3000,expected:ref(5),observed:[{word:ref(5),span:{start:ref(4),end:ref(5)},confidence:.12,per:.12}]});
 assert.equal(learning.cursor,5,'valid SDK lock must not be discarded by arbitrary confidence threshold');
 console.log('PASS: SDK locked position at .12 confidence accepted; checker confidence is separate.');
+
+learning.pending.clear();learning.withdrawn.clear();learning.cursor=5;take.segmentEnd=4;
+take.lastMatch={index:4,clean:false};take.endMatch=take.lastMatch;
+learning.pending.add(words[4].key);take.retryKeys=new Set([words[4].key]);take.retryEvidence=new Set([words[4].key]);take.issues=new Map();
+ctx.settleRetry(take);assert(!learning.pending.has(words[4].key),'fresh complete retry with covered final word and no checker issue clears stale mark');
+learning.pending.add(words[4].key);take.issues.set('new',{key:words[4].key,state:'confirmed'});ctx.settleRetry(take);assert(learning.pending.has(words[4].key),'new confirmed mistake remains hidden');
+take.issues.clear();take.retryEvidence.clear();ctx.settleRetry(take);assert(learning.pending.has(words[4].key),'no evidence does not clear word');
+console.log('PASS: retry clears stale final word only after fresh coverage and no conflicting checker event.');
