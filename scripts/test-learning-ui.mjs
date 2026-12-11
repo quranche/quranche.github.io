@@ -115,7 +115,9 @@ try{
  assert.equal(await page.locator('.learning-journal-entry').count(),1);
  assert.equal(await page.locator('.learning-journal-context').count(),0);
  assert.equal(await page.locator('.learning-journal-expected').textContent(),await page.locator('#learningPage .learning-word').first().textContent());
- assert((await page.locator('.learning-journal-entry').textContent()).includes('observed-phones'));
+ const entryText=await page.locator('.learning-journal-entry').textContent();
+ assert(!/observed-phones|expected-phones|фонемы|Распознано|Ожидаемые звуки/.test(entryText));
+ assert.equal(await page.locator('.learning-journal-note,.learning-journal-phones').count(),0);
  await page.locator('#learningJournalClose').click();
  await page.locator('#tilawaMic').click();
  await page.waitForFunction(()=>document.getElementById('tilawaMic').getAttribute('aria-pressed')==='true');
@@ -137,7 +139,7 @@ try{
  await page.locator('#learningJournalAll').click();
  assert.equal(await page.locator('.learning-journal-entry').count(),1);
  await page.locator('#learningJournalClose').click();
- console.log('PASS: journal UI, deduplication, source ayah context, no reveal during reading, corrected status persists after reload');
+ console.log('PASS: journal UI shows only expected word, no phoneme labels or extra notes, deduplication, no reveal during reading, corrected status persists after reload');
  assert.deepEqual(outside,[],'Unexpected external requests');
  assert.deepEqual(errors,[],'Uncaught browser errors');
  console.log('PASS: no external HTTP requests or uncaught browser errors');

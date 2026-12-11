@@ -37,6 +37,13 @@ try {
  await ctx.setOffline(true);
  await page.locator('#tilawaMic').click();
  await page.waitForFunction(()=>document.getElementById('learningStatus').textContent.includes('Слушаю'),null,{timeout:30000});
+ await page.evaluate(()=>{
+   window.__autoMenuAppeared=!document.body.classList.contains('learning-chrome-hidden');
+   const observer=new MutationObserver(records=>{
+     if(!document.body.classList.contains('learning-chrome-hidden')||records.some(r=>r.oldValue&&!r.oldValue.split(/\s+/).includes('learning-chrome-hidden')))window.__autoMenuAppeared=true;
+   });
+   observer.observe(document.body,{attributes:true,attributeFilter:['class'],attributeOldValue:true});
+ });
  const deadline=Date.now()+120000;let advanced=false, previous='';
  while(Date.now()<deadline){
   const snapshot=await page.evaluate(()=>({page:document.querySelector('#learningPage .mushaf-page')?.dataset.pageNumber,progress:document.getElementById('learningProgress').textContent,errors:document.getElementById('learningErrors').textContent,detail:window.quranTilawa.diagnostics()}));
@@ -46,6 +53,7 @@ try {
  }
  assert(advanced,'Full real recording did not turn page: '+previous);
  assert.equal(await page.locator('#tilawaMic').getAttribute('aria-pressed'),'true');
+ assert.equal(await page.evaluate(()=>window.__autoMenuAppeared),false,'Menu flashed during reading or page turn');
  assert.deepEqual(outside,[]);assert.deepEqual(errors,[]);
- console.log('PASS: real complete opening page recording turned to next page offline with microphone still on.');
+ console.log('PASS: real complete opening page recording turned to next page offline with microphone still on and no menu flash.');
 }finally{await browser.close();server.close();}

@@ -1,7 +1,7 @@
 name: Learning mobile interface regression
 on:
   push:
-    branches: [feature/learning-polish, feature/continuous-reading, feature/compact-learning-controls, feature/learning-journal, feature/stable-reading]
+    branches: [feature/learning-polish, feature/continuous-reading, feature/compact-learning-controls, feature/learning-journal, feature/stable-reading, feature/quiet-page-turn]
     paths: ['scripts/test-learning-ui.mjs','.github/workflows/test-learning-ui.yml']
 permissions:
   contents: read

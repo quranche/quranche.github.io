@@ -48,11 +48,11 @@ assert(ai.includes('engine.listen(transport'));assert(ai.includes('loadLearningP
 console.log('PASS: last word triggers checker finalization, not exact whole-span PER; persistent transport wired.');
 
 // Execute the production page rotation with test sessions. This validates orchestration, not speech inference.
-const pageCalls=[],sessionCalls=[];
+const pageCalls=[],sessionCalls=[],chromeCalls=[];
 const segmentWords=words.map(w=>({...w}));
 learning.page=2;learning.cursor=5;learning.words=segmentWords;learning.pending.clear();
 take.segmentEnd=4;take.lastMatch={index:4,clean:true};take.reachedEndAt=1000;take.audioMs=2000;take.quietMs=1000;take.stopping=null;take.session={state:'active',async end(){sessionCalls.push('end');},dispose(){sessionCalls.push('dispose');}};take.unsubscribe=()=>{};
-ctx.setLearningChrome=()=>{};ctx.loadLearningPage=async(n,opts)=>{assert.equal(opts.continuous,true);pageCalls.push(n);learning.page=n;learning.generation++;learning.cursor=0;return true;};
+ctx.setLearningChrome=visible=>chromeCalls.push(visible);ctx.loadLearningPage=async(n,opts)=>{assert.equal(opts.continuous,true);pageCalls.push(n);learning.page=n;learning.generation++;learning.cursor=0;return true;};
 ctx.refresh=()=>{};ctx.engine={startMemorization(passage,policy){sessionCalls.push('start');assert.equal(policy.pronunciation,true);return {state:'active',subscribe(){return ()=>{};}};}};
 await ctx.advance(take);
 assert.deepEqual(pageCalls,[3]);assert.deepEqual(sessionCalls,['end','dispose','start']);assert.equal(learning.page,3);assert.equal(take.generation,learning.generation);
@@ -71,7 +71,8 @@ console.log('PASS: nonzero span PER can complete on pause; incomplete page canno
 take.endMatch=null;take.lastMatch={index:3,clean:true};take.segmentEnd=4;take.quietMs=1800;assert(ctx.shouldFinalize(take),'flush a buffered final word after a long pause');
 learning.pending.clear();learning.withdrawn.clear();learning.cursor=4;take.session={state:'active',async end(){},dispose(){}};
 await ctx.advance(take);assert.deepEqual(pageCalls,[3],'flush must not turn a genuinely unfinished page');
-console.log('PASS: flush near page end without inventing a final word.');
+assert(chromeCalls.length>0&&chromeCalls.every(v=>v===false),'automatic advance and both retry paths must never show chrome');
+console.log('PASS: flush near page end without inventing a final word; successful and blocked automatic page turns never show menus.');
 
 learning.pending.clear();learning.withdrawn.clear();learning.cursor=0;
 ctx.onEvent(take,{type:'position',state:'locked',timeMs:3000,expected:ref(5),observed:[{word:ref(5),span:{start:ref(4),end:ref(5)},confidence:.12,per:.12}]});

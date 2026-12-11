@@ -1,5 +1,5 @@
 const CHECHEN_TRANSLATION_ID = 106;
-const CURRENT_APP_VERSION = "2026.12.12.42";
+const CURRENT_APP_VERSION = "2026.12.12.43";
 const LAST_SEEN_VERSION_KEY = "quran-chechen-last-seen-version";
 const ACCEPTED_UPDATE_KEY = "quran-chechen-accepted-update-v2";
 const BASMALA = "بِسْمِ ٱللَّهِ ٱلرَّحْمَـٰنِ ٱلرَّحِيمِ";
@@ -934,14 +934,6 @@ let journalAll=false;
 function learningErrorLabel(kind){
   return ({wrong_word:"Неправильное слово",added_word:"Лишние слова",omitted_word:"Пропущенное слово",skipped_passage:"Пропуск отрывка",short_vowel:"Огласовка",missing_shadda:"Шадда",madd_natural:"Мадд",tafkheem:"Тафхим — утолщение звука",ghunna:"Гунна",qalqalah:"Калькаля"})[kind]||(String(kind).startsWith("consonant_")?"Произношение буквы":"Произношение");
 }
-function learningArticulation(kind,value){
-  const meanings={
-    tafkheem:{moraqaq:"Мягкое (тонкое) произношение",low_mofakham:"Утолщённое произношение, меньшая степень",mofakham:"Утолщённое (твёрдое) произношение"},
-    ghunna:{none:"Без гунны",nasal:"Носовое звучание",held:"Продлённое носовое звучание"},
-    qalqalah:{none:"Без калькали",sughra:"Малая калькаля",kubra:"Большая калькаля"}
-  };
-  return meanings[kind]?.[value]||null;
-}
 function saveLearningJournal(){
   try{localStorage.setItem(LEARNING_JOURNAL_KEY,JSON.stringify(learningJournal));}catch{}
   if(journalDialog.open)renderLearningJournal();
@@ -973,18 +965,9 @@ function renderLearningJournal(){
     card.append(header,el("p","learning-journal-meta","Страница "+item.page+" · слово "+word+" · "+new Date(item.time).toLocaleString()));
     // Opening the journal is not permission to reveal an outstanding answer while the microphone is active.
     const hide=window.quranTilawa?.active()&&!item.corrected;
-    const expected=el("div","learning-journal-expected",hide?"Скрыто до исправления или остановки чтения":item.expected||"Недоступно");
+    const expected=el("div","learning-journal-expected",hide?"Скрыто до исправления":item.expected||"Недоступно");
     if(!hide){expected.dir="rtl";expected.lang="ar";}
     card.append(el("span","learning-journal-label","Ожидалось"),expected);
-    if(item.late)card.append(el("p","learning-journal-meta","Позднее замечание модели. Не засчитано в ошибки и не блокирует чтение."));
-    const expectedArt=learningArticulation(item.kind,item.expectedPhones),heardArt=learningArticulation(item.kind,item.observed);
-    if(expectedArt)card.append(el("p","learning-journal-phones","Ожидаемое произношение: "+expectedArt));
-    if(heardArt)card.append(el("span","learning-journal-label","Как услышала модель"),el("p","learning-journal-phones",heardArt));
-    else {
-      if(!hide&&item.expectedPhones&&!expectedArt)card.append(el("p","learning-journal-phones","Ожидаемые звуки (фонемы): "+item.expectedPhones));
-      card.append(el("span","learning-journal-label","Распознано (фонемы)"),el("p","learning-journal-phones",item.observed||"Движок не передал распознанные звуки"));
-    }
-    if(["tafkheem","ghunna","qalqalah","madd_natural"].includes(item.kind))card.append(el("p","learning-journal-meta","Замечание к произношению, не замена слова. Может быть неточным."));
     journalList.append(card);
   }
 }
@@ -1075,7 +1058,7 @@ async function loadLearningPage(number, {continuous=false}={}) {
     lesson.Page.replaceChildren(page);
     resetLearningPass();
     try { localStorage.setItem(LEARNING_PAGE_KEY, String(number)); } catch {}
-    lesson.Status.textContent = continuous ? "Слушаю чтение · офлайн" : "Нажмите «Читать»";
+    lesson.Status.textContent = continuous && window.quranTilawa?.active() ? "Слушаю чтение · офлайн" : "Нажмите «Читать»";
     window.quranTilawa?.refresh();
     const text=page.querySelector(".mushaf-page-text");
     if (state.activeView === "learning") {fitLearningText(text);document.fonts?.ready.then(()=>{if(text.isConnected&&state.activeView==="learning")fitLearningText(text);});}

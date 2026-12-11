@@ -1,7 +1,7 @@
 name: Real audio full page regression
 on:
   push:
-    branches: [feature/recitation-fixes, feature/final-ayah, feature/stable-reading]
+    branches: [feature/recitation-fixes, feature/final-ayah, feature/stable-reading, feature/quiet-page-turn]
     paths: ['tilawa-learning.js','app.js','scripts/test-real-page.mjs','.github/workflows/test-real-page.yml']
 permissions:
   contents: read

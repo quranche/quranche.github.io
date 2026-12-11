@@ -278,19 +278,21 @@
   async function advance(t){
     if(take!==t||t.stopping||state.activeView!=="learning"||!shouldFinalize(t))return;
     const next=t.segmentEnd+1;
+    // Automatic page completion and retries never bring the controls back over the Quran.
+    setLearningChrome(false);
     t.lastFinalization={page:learning.page,audioMs:t.audioMs,quietMs:t.quietMs};
     await finishSegment(t);
     if(take!==t||t.stopping||state.activeView!=="learning")return;
     // end() may produce a late error. Stay on the page and listen again at the outstanding ayah.
     if(learning.pending.size||learning.withdrawn.size){
       const index=learning.words.findIndex(w=>learning.pending.has(w.key)||learning.withdrawn.has(w.key));
-      beginSegment(t,Math.max(0,index),{retry:true});lesson.Status.textContent="Повторите аят целиком с начала";setLearningChrome(true);return;
+      beginSegment(t,Math.max(0,index),{retry:true});lesson.Status.textContent="Повторите аят целиком с начала";return;
     }
     // A buffered final word may appear only in end(). Without it, stay on the page.
-    if(!completion(t)){beginSegment(t,t.segmentEnd,{retry:true});lesson.Status.textContent="Последнее слово не распознано · повторите последний аят целиком";setLearningChrome(true);return;}
+    if(!completion(t)){beginSegment(t,t.segmentEnd,{retry:true});lesson.Status.textContent="Последнее слово не распознано · повторите последний аят целиком";return;}
     if(next<learning.words.length){beginSegment(t,next);return;}
     if(learning.page>=MAX_QURAN_PAGE){
-      t.finished=true;learning.reading=null;refreshLearning();lesson.Status.textContent="Коран прочитан · нажмите «Стоп»";setLearningChrome(true);return;
+      t.finished=true;learning.reading=null;refreshLearning();lesson.Status.textContent="Коран прочитан · нажмите «Стоп»";return;
     }
     setLearningChrome(false);
     if(!await loadLearningPage(learning.page+1,{continuous:true}))throw Error("Не удалось открыть следующую страницу");
