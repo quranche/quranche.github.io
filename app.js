@@ -1,5 +1,5 @@
 const CHECHEN_TRANSLATION_ID = 106;
-const CURRENT_APP_VERSION = "2026.12.11.37";
+const CURRENT_APP_VERSION = "2026.12.12.38";
 const LAST_SEEN_VERSION_KEY = "quran-chechen-last-seen-version";
 const ACCEPTED_UPDATE_KEY = "quran-chechen-accepted-update-v2";
 const BASMALA = "بِسْمِ ٱللَّهِ ٱلرَّحْمَـٰنِ ٱلرَّحِيمِ";
@@ -917,7 +917,7 @@ function setActiveView(view) {
 // Separate learning page and local word-level self-check history.
 const LEARNING_HISTORY_KEY = "quranche-learning-errors-v1";
 const LEARNING_PAGE_KEY = "quranche-learning-page-v1";
-const learning = { page: 0, chapter: 1, generation: 0, words: [], cursor: 0, errors: new Set(), errorCount: 0, pending: new Set(), due: new Set(), reading: null, prior: new Set(), revealed: false, hints: true, history: new Set() };
+const learning = { page: 0, chapter: 1, generation: 0, words: [], cursor: 0, errors: new Set(), errorCount: 0, pending: new Set(), withdrawn: new Set(), due: new Set(), reading: null, prior: new Set(), revealed: false, hints: true, history: new Set() };
 try {
   const saved = JSON.parse(localStorage.getItem(LEARNING_HISTORY_KEY) || "[]");
   if (Array.isArray(saved)) learning.history = new Set(saved.filter(key => typeof key === "string" && /^\d+:\d+:\d+$/.test(key)));
@@ -929,7 +929,7 @@ function storeLearningHistory() {
 }
 function refreshLearning() {
   for (const [index, word] of learning.words.entries()) {
-    const pending = learning.pending.has(word.key);
+    const pending = learning.pending.has(word.key) || learning.withdrawn.has(word.key);
     const visible = !pending && (learning.revealed || index < learning.cursor || word.hint);
     word.node.classList.toggle("learning-hidden-word", !visible);
     word.node.classList.toggle("learning-prior-error", learning.hints && learning.prior.has(word.key) && !visible);
@@ -938,7 +938,7 @@ function refreshLearning() {
     word.node.setAttribute("aria-hidden", String(!visible));
   }
   lesson.Errors.textContent = "Ошибки: " + learning.errorCount + (learning.due.size ? " · проверка: " + learning.due.size : "");
-  const verified = learning.words.slice(0, learning.cursor).filter(w => !learning.pending.has(w.key)).length;
+  const verified = learning.words.slice(0, learning.cursor).filter(w => !learning.pending.has(w.key)&&!learning.withdrawn.has(w.key)).length;
   lesson.Progress.textContent = "Проверено: " + verified + " / " + learning.words.length;
   lesson.Reveal.setAttribute("aria-pressed", String(learning.revealed));
   lesson.Reveal.disabled = !!window.quranTilawa?.active();
@@ -951,6 +951,7 @@ function resetLearningPass() {
   learning.errors = new Set();
   learning.errorCount = 0;
   learning.pending = new Set();
+  learning.withdrawn = new Set();
   learning.due = new Set();
   learning.reading = null;
   learning.prior = new Set(learning.history);

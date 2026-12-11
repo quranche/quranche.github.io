@@ -6,7 +6,7 @@ const read=(s,start,end)=>s.slice(s.indexOf(start),s.indexOf(end,s.indexOf(start
 const button=()=>({textContent:'',disabled:false,setAttribute(){}});
 const lesson=Object.fromEntries(['Errors','Progress','Reveal','Hints','Previous','Next','Status'].map(k=>[k,button()]));
 const words=Array.from({length:5},(_,i)=>{const classes=new Set();return {key:'2:1:'+(i+1),hint:false,classes,node:{classList:{toggle:(k,on)=>on?classes.add(k):classes.delete(k)},setAttribute(){}}};});
-const learning={words,cursor:0,errors:new Set(),errorCount:0,pending:new Set(),due:new Set(),reading:null,prior:new Set(),history:new Set(),hints:true,revealed:false,generation:1,page:2};
+const learning={words,cursor:0,errors:new Set(),errorCount:0,pending:new Set(),withdrawn:new Set(),due:new Set(),reading:null,prior:new Set(),history:new Set(),hints:true,revealed:false,generation:1,page:2};
 let saves=0,vibrations=0;
 const take={generation:1,index:new Map(words.map((w,i)=>[w.key,i])),blocked:new Set(),correct:new Set(),issues:new Map(),errorTime:new Map(),countedMistakes:new Set()};
 const ctx=vm.createContext({learning,lesson,take,state:{activeView:'learning'},window:{quranTilawa:{active:()=>true}},navigator:{vibrate(){vibrations++;}},MAX_QURAN_PAGE:604,keyOf:r=>r&&r.surah+':'+r.ayah+':'+r.word,storeLearningHistory(){saves++;}});
@@ -22,10 +22,10 @@ err('confirmed','m1',2,400);err('confirmed','m1',2,400);assert.equal(learning.er
 pos(4,500,0,1);assert(hidden(1),'later word must not reveal mistake');
 pos(2,600,.2);assert(hidden(1),'inexact repetition must not reveal mistake');
 pos(2,700);assert(!hidden(1));assert.equal(learning.errorCount,1);assert(learning.history.has(words[1].key));assert(!words[1].classes.has('learning-current-error'));
-err('suspected','m2',4,800,true);assert(hidden(3));assert(learning.due.has(words[3].key));err('resolved','m2',4,900);assert(!learning.pending.has(words[3].key));assert.equal(learning.errorCount,1);
-err('suspected','m3',5,1000);err('uncertain','m3',5,1100);assert(hidden(4));assert.equal(learning.errorCount,1);pos(5,1200);assert(!hidden(4));assert(!learning.pending.size);
+err('suspected','m2',4,800,true);assert(hidden(3));assert(learning.due.has(words[3].key));err('resolved','m2',4,900);assert(!learning.pending.has(words[3].key));assert.equal(learning.errorCount,2);
+err('suspected','m3',5,1000);err('uncertain','m3',5,1100);assert(!learning.pending.has(words[4].key));assert.equal(learning.errorCount,2);pos(5,1200);assert(!hidden(4));assert(!learning.pending.size);
 assert(saves>=1);
-console.log('PASS: word hidden during suspicion and confirmed mistake; duplicate event ignored; later words cannot reveal it; inaccurate repetition remains hidden; exact correction reveals it; green position follows; due/resolved/uncertain are not counted as confirmed.');
+console.log('PASS: word hidden during suspicion and confirmed mistake; duplicate event ignored; later words cannot reveal it; inaccurate repetition remains hidden; exact correction reveals it; green position follows; due self-correction counts once; uncertain never counts.');
 
 for(const [kind,id,word] of [['wrong_word','wrong',1],['short_vowel','vowel',3],['consonant_qaf_kaf','letter',5],['missing_shadda','shadda',4]]){
  const before=learning.errorCount;
@@ -42,10 +42,10 @@ console.log('PASS: confirmed wrong word, short vowel, consonant substitution and
 
 vm.runInContext(read(ai,'  function completion(t){','  async function advance(t){'),ctx);
 learning.pending.clear();take.segmentEnd=4;take.lastMatch={index:4,clean:true};learning.cursor=5;
-assert(ctx.completion(take));learning.pending.add(words[1].key);assert(!ctx.completion(take));learning.pending.clear();
-take.lastMatch.clean=false;assert(!ctx.completion(take));take.lastMatch.clean=true;take.lastMatch.index=3;assert(!ctx.completion(take));
+assert(ctx.completion(take));learning.pending.add(words[1].key);assert(ctx.completion(take),'flush checker even when suspicion is open');learning.pending.clear();
+take.lastMatch.clean=false;assert(ctx.completion(take),'whole-span PER must not block finalization');take.lastMatch.clean=true;take.lastMatch.index=3;assert(!ctx.completion(take));
 assert(ai.includes('engine.listen(transport'));assert(ai.includes('loadLearningPage(learning.page+1,{continuous:true})'));
-console.log('PASS: auto-turn gate requires last word and no unresolved errors; persistent transport wired.');
+console.log('PASS: last word triggers checker finalization, not exact whole-span PER; persistent transport wired.');
 
 // Execute the production page rotation with test sessions. This validates orchestration, not speech inference.
 const pageCalls=[],sessionCalls=[];
@@ -62,3 +62,8 @@ learning.cursor=5;take.segmentEnd=4;take.lastMatch={index:4,clean:true};take.ses
 await ctx.advance(take);
 assert.deepEqual(pageCalls,[3]);assert(learning.pending.has(words[1].key));assert(take.session,'Listening resumes on the same page');
 console.log('PASS: actual rotation advances once, starts next segment, blocks late unresolved error.');
+
+learning.pending.clear();learning.withdrawn.clear();learning.cursor=5;take.segmentEnd=4;take.lastMatch={index:4,clean:false};take.reachedEndAt=1000;take.audioMs=1300;take.quietMs=100;
+assert(!ctx.shouldFinalize(take));take.audioMs=1500;take.quietMs=500;assert(ctx.shouldFinalize(take));
+take.lastMatch.index=3;assert(!ctx.shouldFinalize(take),'do not turn before last word');
+console.log('PASS: nonzero span PER can complete on pause; incomplete page cannot; uncertain issues do not permanently block; late confirmed errors remain blocked.');

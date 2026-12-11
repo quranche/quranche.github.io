@@ -114,6 +114,7 @@
   function onEvent(t,e){
     if(take!==t||t.generation!==learning.generation||state.activeView!=="learning")return;
     if(e.type==="checker"){
+      if(t.stats){const type=e.errorClass+":"+e.state;t.stats[type]=(t.stats[type]||0)+1;}
       const k=keyOf(e.location);
       if(!t.index.has(k)||typeof e.id!=="string")return;
       const i=t.index.get(k);
@@ -126,7 +127,7 @@
         t.errorTime.set(k,e.timeMs);
         if(e.due)learning.due.add(k);
       }
-      if(e.state==="confirmed"){
+      if(e.state==="confirmed" || (e.state==="resolved" && old?.state==="suspected" && (old.due || (e.confidence>=0.6 && ["wrong_word","added_word","omitted_word","skipped_passage"].includes(e.errorClass))))){
         learning.due.delete(k);
         if(!t.countedMistakes.has(e.id)){
           t.countedMistakes.add(e.id);learning.errorCount++;
@@ -136,14 +137,16 @@
           const kind=e.errorClass||"";
           lesson.Status.textContent=kind==="wrong_word"?"Неправильное слово · повторите":kind==="added_word"?"Лишнее слово · повторите":kind==="omitted_word"||kind==="skipped_passage"?"Пропуск · повторите":kind==="short_vowel"?"Огласовка · повторите":kind.startsWith("consonant_")?"Произношение буквы · повторите":"Произношение · повторите";
         }
-      } else if(e.state==="resolved"||e.state==="uncertain"){
+      }
+      if(e.state==="resolved"||e.state==="uncertain"){
         const other=[...t.issues.values()].some(x=>x.key===k&&(x.state==="suspected"||x.state==="confirmed"));
         if(!other){
           learning.due.delete(k);
           if(e.state==="uncertain"&&!learning.errors.has(k)) lesson.Status.textContent="Не удалось уверенно проверить слово · повторите";
-          // A resolved issue is withdrawn by the engine. Uncertain audio isn't proof of a correct word.
-          if(e.state==="resolved"&&!learning.errors.has(k)){
+          // Resolved means corrected. Uncertain is not a mistake: never leave a phantom blocking issue.
+          if(e.state==="resolved" || !learning.errors.has(k)){
             learning.pending.delete(k);t.blocked.delete(k);t.errorTime.delete(k);
+            if(e.state==="resolved")lesson.Status.textContent="Слушаю чтение · офлайн";
           }
         }
       }
@@ -151,9 +154,10 @@
       return;
     }
     if(e.type!=="position")return;
+    for(const ref of e.withdrawn||[]){const k=keyOf(ref),i=t.index.get(k);if(i!==undefined){t.correct.delete(k);learning.withdrawn.add(k);}}
     const o=e.observed?.[0];
     const expected=keyOf(e.expected);
-    if(e.state!=="locked"||e.hold||e.spanHold||!o||o.prefix||o.confidence<0.7){
+    if(e.state!=="locked"||e.hold||e.spanHold||!o||o.prefix||o.confidence<0.6){
       if(t.index.has(expected))learning.reading=expected;
       refreshLearning();return;
     }
@@ -161,7 +165,10 @@
     if(i===undefined)return;
     learning.reading=k;
     learning.cursor=Math.max(learning.cursor,i+1);
+    const spanStart=t.index.get(keyOf(o.span?.start));
+    if(spanStart!==undefined)for(let n=spanStart;n<=i;n++)learning.withdrawn.delete(learning.words[n].key);
     t.lastMatch={index:i,clean:o.per===0,time:e.timeMs};
+    if(i===t.segmentEnd && t.reachedEndAt==null)t.reachedEndAt=t.audioMs??0;
     // Exact fresh evidence of the word itself, not a cursor jump or a later word, can clear a blocked word.
     const lo=t.index.get(keyOf(o.span?.start)), hi=t.index.get(keyOf(o.span?.end));
     const exact=o.confidence>=0.85&&o.per===0&&lo!==undefined&&hi!==undefined&&lo<=i&&i<=hi;
@@ -183,14 +190,14 @@
   }
   // One live microphone transport; only recognition sessions rotate. Audio pushes are serialized,
   // so page loading cannot feed a disposed session or lose queued microphone blocks.
-  const policy={confirm:{after:"delay",ms:900},minConfidence:0.6,pronunciation:true};
+  const policy={confirm:{after:"next-word"},countSelfCorrections:true,minConfidence:0.6,pronunciation:true};
   function beginSegment(t,start){
     const [surah,ayah]=learning.words[start].key.split(":").map(Number);
     let from=start;while(from>0&&learning.words[from-1].key.startsWith(surah+":"+ayah+":"))from--;
     let end=start;while(end+1<learning.words.length&&learning.words[end+1].key.startsWith(surah+":"))end++;
     t.session=engine.startMemorization({surah,fromAyah:ayah,toAyah:Number(learning.words[end].key.split(":")[1])},policy);
     t.generation=learning.generation;t.index=new Map(learning.words.slice(from,end+1).map((w,i)=>[w.key,from+i]));
-    t.segmentEnd=end;t.lastMatch=null;t.blocked=new Set(learning.pending);t.correct=new Set();
+    t.segmentEnd=end;t.lastMatch=null;t.reachedEndAt=null;t.audioMs=0;t.quietMs=0;t.blocked=new Set(learning.pending);t.correct=new Set();
     t.issues=new Map();t.errorTime=new Map();t.countedMistakes=new Set();
     learning.reading=learning.words[start].key;
     t.unsubscribe=t.session.subscribe(e=>onEvent(t,e));
@@ -206,7 +213,20 @@
     try{if(s.state==="active")await s.end();}finally{finishHistory(t);t.unsubscribe?.();s.dispose();t.session=null;}
   }
   function completion(t){
-    return !!t.lastMatch && t.lastMatch.clean && t.lastMatch.index===t.segmentEnd && learning.cursor>=t.segmentEnd+1 && !learning.pending.size && learning.words.length>0;
+    return !!t.lastMatch && t.lastMatch.index===t.segmentEnd && learning.cursor>=t.segmentEnd+1 && learning.words.length>0;
+  }
+  function shouldFinalize(t){
+    if(!completion(t)||t.reachedEndAt==null)return false;
+    // Flush the actual model at a short pause, or after a bounded continuation at the last matched word.
+    // The span PER is NOT an individual word score. Checker events decide whether a page is blocked.
+    return (t.quietMs>=450 && t.audioMs-t.reachedEndAt>=250)||t.audioMs-t.reachedEndAt>=1200;
+  }
+  function sampleClock(t,samples,rate){
+    if(!samples.length||!rate)return;
+    const ms=samples.length*1000/rate;let sum=0;
+    for(let i=0;i<samples.length;i++)sum+=samples[i]*samples[i];
+    t.audioMs+=ms;
+    t.quietMs=Math.sqrt(sum/samples.length)<0.012?t.quietMs+ms:0;
   }
   async function advance(t){
     if(take!==t||t.stopping||state.activeView!=="learning"||!completion(t))return;
@@ -214,9 +234,9 @@
     await finishSegment(t);
     if(take!==t||t.stopping||state.activeView!=="learning")return;
     // end() may produce a late error. Stay on the page and listen again at the outstanding ayah.
-    if(learning.pending.size){
-      const index=learning.words.findIndex(w=>learning.pending.has(w.key));
-      beginSegment(t,Math.max(0,index));return;
+    if(learning.pending.size||learning.withdrawn.size){
+      const index=learning.words.findIndex(w=>learning.pending.has(w.key)||learning.withdrawn.has(w.key));
+      beginSegment(t,Math.max(0,index));lesson.Status.textContent="Повторите отмеченное место";setLearningChrome(true);return;
     }
     if(next<learning.words.length){beginSegment(t,next);return;}
     if(learning.page>=MAX_QURAN_PAGE){
@@ -271,7 +291,7 @@
       prepared=sdk.prepareMicrophone();
       const pendingIndex=learning.words.findIndex(w=>learning.pending.has(w.key));
       const start=pendingIndex>=0?pendingIndex:Math.min(learning.cursor,learning.words.length-1);
-      t={prepared,session:null,queue:Promise.resolve(),microphone:null,failed:false,finished:false,stopRequested:false};
+      t={prepared,session:null,queue:Promise.resolve(),microphone:null,failed:false,finished:false,stopRequested:false,stats:Object.create(null)};
       learning.revealed=false;learning.words.forEach(w=>{w.hint=false;});
       take=t;beginSegment(t,start);
       // The SDK microphone keeps a reference to this transport rather than a single page session.
@@ -280,8 +300,9 @@
         pushAudio(samples,rate){
           return enqueue(t,async()=>{
             if(take!==t||t.stopRequested||t.finished||!t.session)return [];
+            sampleClock(t,samples,rate);
             const events=await t.session.pushAudio(samples,rate);
-            if(!t.stopRequested&&completion(t))await advance(t);
+            if(!t.stopRequested&&shouldFinalize(t))await advance(t);
             return events;
           });
         },
@@ -298,6 +319,6 @@
   function leave(){epoch++;cancelled=true;stop();if(dialog.open)dialog.close();document.body.classList.remove("tilawa-not-installed");}
   document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="hidden")stop();});
   window.addEventListener("pagehide",()=>{take?.prepared?.release();stop();});
-  window.quranTilawa={enter,leave,stop,refresh,navigate,active:()=>!!take};
+  window.quranTilawa={enter,leave,stop,refresh,navigate,active:()=>!!take,diagnostics:()=>take?{events:{...take.stats},lastMatch:take.lastMatch,segmentEnd:take.segmentEnd,openIssues:learning.pending.size,withdrawn:learning.withdrawn.size}:null};
   if(state.activeView==="learning")enter();
 })();
