@@ -72,3 +72,8 @@ take.lastMatch={index:3,clean:true};take.segmentEnd=4;take.quietMs=1500;assert(c
 learning.pending.clear();learning.withdrawn.clear();learning.cursor=4;take.session={state:'active',async end(){},dispose(){}};
 await ctx.advance(take);assert.deepEqual(pageCalls,[3],'flush must not turn a genuinely unfinished page');
 console.log('PASS: flush near page end without inventing a final word.');
+
+learning.pending.clear();learning.withdrawn.clear();learning.cursor=0;
+ctx.onEvent(take,{type:'position',state:'locked',timeMs:3000,expected:ref(5),observed:[{word:ref(5),span:{start:ref(4),end:ref(5)},confidence:.12,per:.12}]});
+assert.equal(learning.cursor,5,'valid SDK lock must not be discarded by arbitrary confidence threshold');
+console.log('PASS: SDK locked position at .12 confidence accepted; checker confidence is separate.');

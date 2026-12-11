@@ -157,7 +157,7 @@
     for(const ref of e.withdrawn||[]){const k=keyOf(ref),i=t.index.get(k);if(i!==undefined){t.correct.delete(k);learning.withdrawn.add(k);}}
     const o=e.observed?.[0];
     const expected=keyOf(e.expected);
-    if(e.state!=="locked"||e.hold||e.spanHold||!o||o.prefix||o.confidence<0.6){
+    if(e.state!=="locked"||e.hold||e.spanHold||!o){
       if(t.index.has(expected))learning.reading=expected;
       refreshLearning();return;
     }
@@ -171,7 +171,7 @@
     if(i===t.segmentEnd && t.reachedEndAt==null)t.reachedEndAt=t.audioMs??0;
     // Exact fresh evidence of the word itself, not a cursor jump or a later word, can clear a blocked word.
     const lo=t.index.get(keyOf(o.span?.start)), hi=t.index.get(keyOf(o.span?.end));
-    const exact=o.confidence>=0.85&&o.per===0&&lo!==undefined&&hi!==undefined&&lo<=i&&i<=hi;
+    const exact=o.per===0&&lo!==undefined&&hi!==undefined&&lo<=i&&i<=hi;
     if(exact){
       if(learning.pending.has(k)&&e.timeMs>(t.errorTime.get(k)??-1)){
         const activeIssue=[...t.issues.values()].some(x=>x.key===k&&x.state==="suspected");
