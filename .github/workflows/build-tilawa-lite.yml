@@ -1,0 +1,33 @@
+name: Build and verify Tilawa Lite
+on:
+  push:
+    branches: [feature/tilawa-lite]
+    paths: ['scripts/build-tilawa-lite.mjs','.github/workflows/build-tilawa-lite.yml','tilawa-learning.js','app.js']
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-save --ignore-scripts @tilawa/core@2.4.0 onnxruntime-web@1.30.0 esbuild@0.28.2
+      - run: node --check app.js && node --check tilawa-learning.js && node --check sw.js
+      - run: node scripts/build-tilawa-lite.mjs
+      - name: Confirm Quran assets unchanged
+        run: |
+          test "$(git rev-parse HEAD:data)" = a19405b1b738446f8ca8b88670c595b2170ec1c1
+          test "$(git rev-parse HEAD:fonts)" = 9c03a4c631d88ef18dd3ef043b9fc40febbeefd2
+      - name: Commit generated assets to test branch only
+        run: |
+          test "$GITHUB_REF_NAME" = feature/tilawa-lite
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add tilawa/lite-2.4.0
+          if git diff --cached --quiet; then exit 0; fi
+          git commit -m "Build verified Tilawa Lite 2.4.0 local assets [skip ci]"
+          git push origin HEAD:feature/tilawa-lite

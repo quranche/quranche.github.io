@@ -4,7 +4,7 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <meta name="theme-color" content="#000000" />
-    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval' blob:; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'" />
     <script src="./theme-init.js?v=20261205-26"></script>
     <meta name="description" content="Арабский текст Корана и чеченский перевод Магомеда Магомедова из Quran.com." />
     <title>quranche</title>
@@ -16,7 +16,7 @@
     <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
     <link rel="preload" href="./fonts/UthmanicHafs1Ver18-display.woff2" as="font" type="font/woff2" crossorigin />
     <link rel="preload" href="./fonts/AmiriQuran-Regular.ttf" as="font" type="font/ttf" crossorigin />
-    <link rel="stylesheet" href="./styles.css?v=20261211-33" />
+    <link rel="stylesheet" href="./styles.css?v=20261211-34" />
   </head>
   <body>
     <div class="app-shell">
@@ -104,6 +104,8 @@
           <section id="learningPage" aria-label="Страница для заучивания"></section>
           <div class="learning-panel">
             <p id="learningStatus" role="status" aria-live="polite">Ручная проверка · без распознавания голоса</p>
+            <button type="button" class="learning-mic" id="tilawaMic" disabled aria-pressed="false">Начать чтение</button>
+            <label class="tilawa-pronunciation"><input type="checkbox" id="tilawaPronunciation"> Проверка произношения (экспериментально)</label>
             <div class="learning-stats"><span id="learningErrors">Ошибки: 0</span><span id="learningProgress">Проверено: 0 / 0</span></div>
             <div class="learning-buttons">
               <button id="learningPrevious" type="button" title="Предыдущая страница" aria-label="Предыдущая страница">›</button>
@@ -165,6 +167,17 @@
       </div>
     </nav>
 
+    <dialog id="tilawaInstall" class="update-dialog" aria-labelledby="tilawaTitle">
+      <div class="update-dialog-content">
+        <header class="update-dialog-head"><div><p class="eyebrow">|аморан раж</p><h2 id="tilawaTitle">Установить офлайн-режим</h2></div></header>
+        <p>Tilawa Lite · около 63 МБ для модели и движка, дополнительно страницы Корана. Голос обрабатывается только на устройстве.</p>
+        <p id="tilawaInstallStatus" role="status" aria-live="polite">Проверка файлов…</p>
+        <progress id="tilawaInstallProgress" max="1" value="0" style="width:100%" hidden></progress>
+        <button id="tilawaDownload" class="update-app-button" type="button" disabled>Установить</button>
+        <button id="tilawaBack" class="update-app-button" type="button" style="background:transparent;color:var(--ink);border:1px solid var(--line)">Вернуться к Корану</button>
+        <p style="font-size:12px;color:var(--muted)">Держите приложение открытым при установке. Tilawa (tilawa.dev), модель CC BY 4.0, SDK MIT.</p>
+      </div>
+    </dialog>
     <dialog id="learningSurahs" class="learning-surahs" aria-label="Сураташ">
       <div class="sidebar-header"><div><p class="eyebrow">114 сур</p><h2>Сураташ</h2></div><button id="learningMenuClose" class="icon-button" type="button" aria-label="Закрыть">×</button></div>
       <nav class="surah-list" id="learningSurahList"></nav>
@@ -271,7 +284,8 @@
         <p style="font-size:12px;color:var(--muted)">Держите приложение открытым во время загрузки. Удаление загрузки не затрагивает заметки и закладки.</p>
       </div>
     </dialog>
-    <script src="./offline.js?v=20261211-33" defer></script>
-    <script src="./app.js?v=20261211-33" defer></script>
+    <script src="./offline.js?v=20261211-34" defer></script>
+    <script src="./app.js?v=20261211-34" defer></script>
+    <script src="./tilawa-learning.js?v=20261211-34" defer></script>
   </body>
 </html>

@@ -1,5 +1,5 @@
 const CHECHEN_TRANSLATION_ID = 106;
-const CURRENT_APP_VERSION = "2026.12.11.33";
+const CURRENT_APP_VERSION = "2026.12.11.34";
 const LAST_SEEN_VERSION_KEY = "quran-chechen-last-seen-version";
 const ACCEPTED_UPDATE_KEY = "quran-chechen-accepted-update-v2";
 const BASMALA = "بِسْمِ ٱللَّهِ ٱلرَّحْمَـٰنِ ٱلرَّحِيمِ";
@@ -827,7 +827,7 @@ document.addEventListener("visibilitychange", () => { if (document.visibilitySta
 let translationReturnPosition = null;
 function setActiveView(view) {
   const previousView = state.activeView;
-  if (previousView === "learning" && view !== "learning" && lesson.Surahs.open) lesson.Surahs.close();
+  if (previousView === "learning" && view !== "learning") { if (lesson.Surahs.open) lesson.Surahs.close(); window.quranTilawa?.leave(); }
   if (previousView === "reader" && view !== "reader" && state.readingMode === "translation") {
     saveTranslationPosition();
     translationReturnPosition = { chapter: state.activeChapter, top: window.scrollY, reader: elements.reader.scrollTop, verses: elements.verses.scrollTop };
@@ -865,7 +865,7 @@ function setActiveView(view) {
     closeMenu();
     document.title = "|аморан раж";
     window.scrollTo({ top: 0, behavior: "instant" });
-    prepareLearning();
+    if (window.quranTilawa) window.quranTilawa.enter(); else prepareLearning();
   } else if (view === "bookmarks") {
     if (state.readingMode === "arabic") setMushafChrome(true, { autoHide: false });
     closeMenu();
@@ -918,11 +918,12 @@ function refreshLearning() {
   lesson.Progress.textContent = "Проверено: " + learning.cursor + " / " + learning.words.length;
   lesson.Reveal.setAttribute("aria-pressed", String(learning.revealed));
   lesson.Hints.setAttribute("aria-pressed", String(learning.hints));
-  lesson.Correct.disabled = lesson.Mark.disabled = learning.cursor >= learning.words.length;
+  lesson.Correct.disabled = lesson.Mark.disabled = learning.cursor >= learning.words.length || !!window.quranTilawa?.active();
   lesson.Previous.disabled = learning.page <= 1;
   lesson.Next.disabled = !learning.page || learning.page >= MAX_QURAN_PAGE;
 }
 function resetLearningPass() {
+  window.quranTilawa?.stop();
   learning.cursor = 0;
   learning.errors = new Set();
   learning.prior = new Set(learning.history);
@@ -931,6 +932,7 @@ function resetLearningPass() {
   refreshLearning();
 }
 function assessLearningWord(correct) {
+  if (window.quranTilawa?.active()) return;
   const word = learning.words[learning.cursor];
   if (!word) return;
   if (correct) learning.history.delete(word.key);
@@ -973,6 +975,7 @@ function createLearningWords(page, verses) {
 }
 async function loadLearningPage(number) {
   if (!Number.isInteger(number) || number < 1 || number > MAX_QURAN_PAGE) return;
+  await window.quranTilawa?.stop();
   const generation = ++learning.generation;
   lesson.Status.textContent = "Загрузка страницы…";
   try {
@@ -988,7 +991,8 @@ async function loadLearningPage(number) {
     lesson.Page.replaceChildren(page);
     resetLearningPass();
     try { localStorage.setItem(LEARNING_PAGE_KEY, String(number)); } catch {}
-    lesson.Status.textContent = "Ручная проверка · без распознавания голоса";
+    lesson.Status.textContent = "Нажмите «Начать чтение»";
+    window.quranTilawa?.refresh();
     if (state.activeView === "learning") fitMushafText(page.querySelector(".mushaf-page-text"));
     prefetchAdjacentPages(number);
   } catch {
@@ -1873,7 +1877,7 @@ async function init() {
       elements.verses.append(errorMessage);
     }
   }
-  if (state.activeView === "learning") prepareLearning();
+  if (state.activeView === "learning") { if (window.quranTilawa) window.quranTilawa.enter(); else prepareLearning(); }
   checkForUpdates();
 }
 

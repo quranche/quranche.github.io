@@ -1,9 +1,10 @@
 "use strict";
-const VERSION = "2026.12.11.33";
+const VERSION = "2026.12.11.34";
 const SHELL_CACHE = "quranche-shell-" + VERSION;
 const DATA_CACHE = "quranche-data-a19405b1b738446f8ca8b88670c595b2170ec1c1";
 const ROOT = self.registration.scope;
-const SHELL = ["index.html","theme-init.js?v=20261205-26","styles.css?v=20261211-33","app.js?v=20261211-33","offline.js?v=20261211-33","offline-manifest.json?v=20261210-28","manifest.webmanifest","quranche-icon.png","fonts/AmiriQuran-Regular.ttf","fonts/UthmanicHafs1Ver18-display.woff2","fonts/UthmanicHafs1Ver18.woff2"];
+const TILAWA_CACHE = "quranche-tilawa-lite-2.4.0-v1";
+const SHELL = ["index.html","theme-init.js?v=20261205-26","styles.css?v=20261211-34","app.js?v=20261211-34","offline.js?v=20261211-34","tilawa-learning.js?v=20261211-34","offline-manifest.json?v=20261210-28","manifest.webmanifest","quranche-icon.png","fonts/AmiriQuran-Regular.ttf","fonts/UthmanicHafs1Ver18-display.woff2","fonts/UthmanicHafs1Ver18.woff2"];
 const urlFor = path => new URL(path, ROOT).href;
 self.addEventListener("install", event => {
   event.waitUntil((async () => {
@@ -23,6 +24,13 @@ self.addEventListener("fetch", event => {
   if (request.method !== "GET" || url.origin !== self.location.origin || !url.href.startsWith(ROOT)) return;
   const path = url.pathname.slice(new URL(ROOT).pathname.length);
   if (path === "version.json" || path === "sw.js") return;
+  if (path.startsWith("tilawa/lite-2.4.0/")) {
+    event.respondWith((async () => {
+      const cache = await caches.open(TILAWA_CACHE);
+      return (await cache.match(url.href)) || fetch(request);
+    })());
+    return;
+  }
   if (request.mode === "navigate" && (path === "" || path === "index.html")) {
     event.respondWith((async () => {
       const cache = await caches.open(SHELL_CACHE);
