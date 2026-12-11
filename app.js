@@ -1,5 +1,5 @@
 const CHECHEN_TRANSLATION_ID = 106;
-const CURRENT_APP_VERSION = "2026.12.12.41";
+const CURRENT_APP_VERSION = "2026.12.12.42";
 const LAST_SEEN_VERSION_KEY = "quran-chechen-last-seen-version";
 const ACCEPTED_UPDATE_KEY = "quran-chechen-accepted-update-v2";
 const BASMALA = "بِسْمِ ٱللَّهِ ٱلرَّحْمَـٰنِ ٱلرَّحِيمِ";
@@ -918,7 +918,7 @@ function setActiveView(view) {
 const LEARNING_HISTORY_KEY = "quranche-learning-errors-v1";
 const LEARNING_PAGE_KEY = "quranche-learning-page-v1";
 const LEARNING_JOURNAL_KEY = "quranche-learning-journal-v1";
-const learning = { page: 0, chapter: 1, generation: 0, words: [], cursor: 0, errors: new Set(), errorCount: 0, pending: new Set(), withdrawn: new Set(), due: new Set(), reading: null, prior: new Set(), revealed: false, hints: true, history: new Set() };
+const learning = { page: 0, chapter: 1, generation: 0, words: [], cursor: 0, errors: new Set(), errorCount: 0, pending: new Set(), withdrawn: new Set(), settled: new Set(), covered: new Set(), due: new Set(), reading: null, prior: new Set(), revealed: false, hints: true, history: new Set() };
 try {
   const saved = JSON.parse(localStorage.getItem(LEARNING_HISTORY_KEY) || "[]");
   if (Array.isArray(saved)) learning.history = new Set(saved.filter(key => typeof key === "string" && /^\d+:\d+:\d+$/.test(key)));
@@ -946,16 +946,16 @@ function saveLearningJournal(){
   try{localStorage.setItem(LEARNING_JOURNAL_KEY,JSON.stringify(learningJournal));}catch{}
   if(journalDialog.open)renderLearningJournal();
 }
-function recordLearningIssue(t,e,word){
+function recordLearningIssue(t,e,word,{late=false}={}){
   const id=t.journalSegment+":"+e.id;
   const previous=learningJournal.find(x=>x.id===id);
   if(previous){if(e.state==="resolved")previous.corrected=true;saveLearningJournal();return;}
-  learningJournal.unshift({id,key:word.key,page:learning.page,kind:e.errorClass||"unknown",time:Date.now(),expected:word.node.textContent||"",context:word.node.closest(".mushaf-ayah-text")?.textContent||"",expectedPhones:typeof e.expected==="string"?e.expected.slice(0,300):"",observed:typeof e.observed==="string"?e.observed.slice(0,300):"",corrected:e.state==="resolved"});
+  learningJournal.unshift({id,key:word.key,page:learning.page,kind:e.errorClass||"unknown",time:Date.now(),expected:word.node.textContent||"",late,expectedPhones:typeof e.expected==="string"?e.expected.slice(0,300):"",observed:typeof e.observed==="string"?e.observed.slice(0,300):"",corrected:e.state==="resolved"});
   learningJournal=learningJournal.slice(0,500);saveLearningJournal();
 }
 function correctLearningIssue(key){
   let changed=false;
-  for(const item of learningJournal)if(item.key===key&&!item.corrected){item.corrected=true;changed=true;}
+  for(const item of learningJournal)if(item.key===key&&!item.corrected&&!item.late){item.corrected=true;changed=true;}
   if(changed)saveLearningJournal();
 }
 function renderLearningJournal(){
@@ -969,24 +969,14 @@ function renderLearningJournal(){
     const card=document.createElement("article");card.className="learning-journal-entry";
     const [surah,ayah,word]=item.key.split(":");
     const header=el("div","learning-journal-entry-head","");
-    header.append(el("strong","",surah+":"+ayah+" · "+learningErrorLabel(item.kind)),el("span","",item.corrected?"Исправлено":"Отмечено"));
+    header.append(el("strong","",surah+":"+ayah+" · "+learningErrorLabel(item.kind)),el("span","",item.corrected?"Исправлено":item.late?"На перепроверку":"Отмечено"));
     card.append(header,el("p","learning-journal-meta","Страница "+item.page+" · слово "+word+" · "+new Date(item.time).toLocaleString()));
     // Opening the journal is not permission to reveal an outstanding answer while the microphone is active.
     const hide=window.quranTilawa?.active()&&!item.corrected;
     const expected=el("div","learning-journal-expected",hide?"Скрыто до исправления или остановки чтения":item.expected||"Недоступно");
     if(!hide){expected.dir="rtl";expected.lang="ar";}
     card.append(el("span","learning-journal-label","Ожидалось"),expected);
-    if(!hide&&item.context){
-      const context=el("div","learning-journal-context","");context.dir="rtl";context.lang="ar";
-      let n=0,cursor=0;
-      for(const token of item.context.matchAll(/\S+/gu)){
-        context.append(document.createTextNode(item.context.slice(cursor,token.index)));
-        if(/\p{L}/u.test(token[0])&&++n===Number(word))context.append(el("mark","learning-journal-target",token[0]));
-        else context.append(document.createTextNode(token[0]));
-        cursor=token.index+token[0].length;
-      }
-      context.append(document.createTextNode(item.context.slice(cursor)));card.append(context);
-    }
+    if(item.late)card.append(el("p","learning-journal-meta","Позднее замечание модели. Не засчитано в ошибки и не блокирует чтение."));
     const expectedArt=learningArticulation(item.kind,item.expectedPhones),heardArt=learningArticulation(item.kind,item.observed);
     if(expectedArt)card.append(el("p","learning-journal-phones","Ожидаемое произношение: "+expectedArt));
     if(heardArt)card.append(el("span","learning-journal-label","Как услышала модель"),el("p","learning-journal-phones",heardArt));
@@ -1030,6 +1020,8 @@ function resetLearningPass() {
   learning.errorCount = 0;
   learning.pending = new Set();
   learning.withdrawn = new Set();
+  learning.settled = new Set();
+  learning.covered = new Set();
   learning.due = new Set();
   learning.reading = null;
   learning.prior = new Set(learning.history);

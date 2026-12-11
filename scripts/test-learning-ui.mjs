@@ -113,8 +113,8 @@ try{
  await page.locator('#learningErrors').click();
  await page.locator('#learningJournal').waitFor({state:'visible'});
  assert.equal(await page.locator('.learning-journal-entry').count(),1);
- assert.equal(await page.locator('.learning-journal-context').textContent(),await page.locator('#learningPage .mushaf-ayah-text').first().textContent());
- assert.equal(await page.locator('.learning-journal-target').textContent(),await page.locator('#learningPage .learning-word').first().textContent());
+ assert.equal(await page.locator('.learning-journal-context').count(),0);
+ assert.equal(await page.locator('.learning-journal-expected').textContent(),await page.locator('#learningPage .learning-word').first().textContent());
  assert((await page.locator('.learning-journal-entry').textContent()).includes('observed-phones'));
  await page.locator('#learningJournalClose').click();
  await page.locator('#tilawaMic').click();
