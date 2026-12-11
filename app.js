@@ -1,5 +1,5 @@
 const CHECHEN_TRANSLATION_ID = 106;
-const CURRENT_APP_VERSION = "2026.12.12.38";
+const CURRENT_APP_VERSION = "2026.12.12.39";
 const LAST_SEEN_VERSION_KEY = "quran-chechen-last-seen-version";
 const ACCEPTED_UPDATE_KEY = "quran-chechen-accepted-update-v2";
 const BASMALA = "بِسْمِ ٱللَّهِ ٱلرَّحْمَـٰنِ ٱلرَّحِيمِ";
@@ -922,7 +922,7 @@ try {
   const saved = JSON.parse(localStorage.getItem(LEARNING_HISTORY_KEY) || "[]");
   if (Array.isArray(saved)) learning.history = new Set(saved.filter(key => typeof key === "string" && /^\d+:\d+:\d+$/.test(key)));
 } catch {}
-const lesson = Object.fromEntries(["Menu","Page","Status","Errors","Progress","Previous","Next","Reveal","Hints","Reset"].map(key => [key, document.getElementById("learning" + key)]));
+const lesson = Object.fromEntries(["Menu","Page","Status","Errors","Progress","Reveal","Hints","Reset"].map(key => [key, document.getElementById("learning" + key)]));
 function storeLearningHistory() {
   try { localStorage.setItem(LEARNING_HISTORY_KEY, JSON.stringify([...learning.history])); }
   catch { lesson.Status.textContent = "Не удалось сохранить историю ошибок на устройстве."; }
@@ -943,8 +943,6 @@ function refreshLearning() {
   lesson.Reveal.setAttribute("aria-pressed", String(learning.revealed));
   lesson.Reveal.disabled = !!window.quranTilawa?.active();
   lesson.Hints.setAttribute("aria-pressed", String(learning.hints));
-  lesson.Previous.disabled = learning.page <= 1;
-  lesson.Next.disabled = !learning.page || learning.page >= MAX_QURAN_PAGE;
 }
 function resetLearningPass() {
   learning.cursor = 0;
@@ -1058,8 +1056,6 @@ lesson.Menu.addEventListener("click", () => {
 lesson.Reveal.addEventListener("click", () => { if (window.quranTilawa?.active()) return; learning.revealed = !learning.revealed; refreshLearning(); });
 lesson.Hints.addEventListener("click", () => { learning.hints = !learning.hints; refreshLearning(); });
 lesson.Reset.addEventListener("click", () => { if(window.quranTilawa?.active()) window.quranTilawa.navigate(learning.page); else resetLearningPass(); });
-lesson.Previous.addEventListener("click", () => {setLearningChrome(false);loadLearningPage(learning.page - 1);});
-lesson.Next.addEventListener("click", () => {setLearningChrome(false);loadLearningPage(learning.page + 1);});
 let learningTouch = null, suppressLearningClick = 0;
 lesson.Page.addEventListener("click", () => {
   if(state.activeView !== "learning" || performance.now() < suppressLearningClick) return;

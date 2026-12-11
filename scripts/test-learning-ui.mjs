@@ -52,7 +52,9 @@ try{
  await page.waitForFunction(()=>!document.body.classList.contains('learning-chrome-hidden'));
  const panel=await page.locator('.learning-panel').boundingBox(), nav=await page.locator('.bottom-nav').boundingBox();
  assert(panel && nav && panel.y+panel.height<=nav.y+1,'Panel overlaps nav: '+JSON.stringify({panel,nav}));
- assert.equal(await page.locator('.learning-buttons button').count(),5);
+ assert.equal(await page.locator('.learning-buttons button').count(),3);
+ assert.equal(await page.locator('#learningPrevious,#learningNext').count(),0);
+ assert(panel.width<=300 && panel.height<=125,'Panel is not compact: '+JSON.stringify(panel));
  assert.equal(await page.locator('#tilawaPronunciation').count(),0);
  assert.deepEqual(await page.locator('#learningPage .mushaf-page').boundingBox(),rect,'Chrome must not reflow the page');
  await page.locator('#learningPage').click({position:{x:195,y:350}});
@@ -88,7 +90,13 @@ try{
  const before=await page.evaluate(()=>({requests:window.__micRequests,live:window.__micStreams[0]?.getAudioTracks()[0]?.readyState}));
  assert.deepEqual(before,{requests:1,live:'live'});
  await page.locator('#learningPage').click({position:{x:195,y:350}});
- await page.locator('#learningNext').click();
+ await page.evaluate(()=>{
+ const el=document.getElementById('learningPage');
+ const touch=(x,y)=>new Touch({identifier:1,target:el,clientX:x,clientY:y});
+ el.dispatchEvent(new TouchEvent('touchstart',{touches:[touch(100,300)],bubbles:true}));
+ el.dispatchEvent(new TouchEvent('touchend',{changedTouches:[touch(240,302)],bubbles:true}));
+ });
+ await page.waitForTimeout(450);
  await page.waitForFunction(()=>document.querySelector('#learningPage .mushaf-page')?.dataset.pageNumber==='4');
  await page.waitForFunction(()=>document.getElementById('learningStatus').textContent.includes('Слушаю'));
  assert.deepEqual(await page.evaluate(()=>({requests:window.__micRequests,live:window.__micStreams[0]?.getAudioTracks()[0]?.readyState})),before,'Microphone must not reopen or stop on page turn');

@@ -1,6 +1,6 @@
 "use strict";
 (() => {
-  const VERSION = "2026.12.12.38";
+  const VERSION = "2026.12.12.39";
   const DATA_ID = "a19405b1b738446f8ca8b88670c595b2170ec1c1";
   const CACHE = "quranche-data-" + DATA_ID;
   const ROOT = new URL("./", location.href);

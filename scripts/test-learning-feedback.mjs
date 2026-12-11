@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 const app=fs.readFileSync('app.js','utf8'), ai=fs.readFileSync('tilawa-learning.js','utf8');
 const read=(s,start,end)=>s.slice(s.indexOf(start),s.indexOf(end,s.indexOf(start)));
 const button=()=>({textContent:'',disabled:false,setAttribute(){}});
-const lesson=Object.fromEntries(['Errors','Progress','Reveal','Hints','Previous','Next','Status'].map(k=>[k,button()]));
+const lesson=Object.fromEntries(['Errors','Progress','Reveal','Hints','Status'].map(k=>[k,button()]));
 const words=Array.from({length:5},(_,i)=>{const classes=new Set();return {key:'2:1:'+(i+1),hint:false,classes,node:{classList:{toggle:(k,on)=>on?classes.add(k):classes.delete(k)},setAttribute(){}}};});
 const learning={words,cursor:0,errors:new Set(),errorCount:0,pending:new Set(),withdrawn:new Set(),due:new Set(),reading:null,prior:new Set(),history:new Set(),hints:true,revealed:false,generation:1,page:2};
 let saves=0,vibrations=0;
