@@ -1,5 +1,5 @@
 const CHECHEN_TRANSLATION_ID = 106;
-const CURRENT_APP_VERSION = "2026.12.11.36";
+const CURRENT_APP_VERSION = "2026.12.11.37";
 const LAST_SEEN_VERSION_KEY = "quran-chechen-last-seen-version";
 const ACCEPTED_UPDATE_KEY = "quran-chechen-accepted-update-v2";
 const BASMALA = "بِسْمِ ٱللَّهِ ٱلرَّحْمَـٰنِ ٱلرَّحِيمِ";
@@ -572,6 +572,7 @@ function appendSurahOpening(container, chapterId) {
 }
 
 function fitMushafText(text) {
+  if(text.closest("#learningPage")) { fitLearningText(text); return; }
   // Always start from the stylesheet size, including after rotation.
   text.style.fontSize = "";
   if (window.matchMedia("(orientation: landscape)").matches) return;
@@ -581,7 +582,7 @@ function fitMushafText(text) {
     && text.scrollWidth <= text.clientWidth + 1;
   if (fits()) return;
 
-  let low = Math.min(text.closest("#learningPage") ? 12 : 20, maximum);
+  let low = Math.min(20, maximum);
   let high = maximum;
   let fitted = low;
   for (let step = 0; step < 9; step += 1) {
@@ -598,6 +599,24 @@ function fitMushafText(text) {
   text.style.fontSize = `${fitted}px`;
 }
 
+// Fit against the actual natural text height, not a centered overflow box on mobile Safari.
+function fitLearningText(text) {
+  if(!text?.isConnected || !text.clientWidth || !text.clientHeight) return;
+  const height=text.clientHeight, width=text.clientWidth;
+  text.style.alignContent="start";
+  const opening=["1","2"].includes(text.parentElement.dataset.pageNumber);
+  let low=12, high=Math.min(56,width*(opening?.115:.105)), best=low;
+  for(let n=0;n<12;n++){
+    const size=(low+high)/2;
+    text.style.fontSize=size+"px";
+    const range=document.createRange();range.selectNodeContents(text);
+    const bounds=range.getBoundingClientRect();
+    const fits=bounds.height<=height-4 && text.scrollHeight<=height+2;
+    if(fits){best=size;low=size;}else high=size;
+  }
+  text.style.fontSize=best+"px";
+  text.style.alignContent=opening?"center":"start";
+}
 function renderArabicPage(verses, pageNumber, direction = 0, learningTarget = null) {
   const page = document.createElement("article");
   page.className = "mushaf-page";
@@ -928,7 +947,6 @@ function refreshLearning() {
   lesson.Next.disabled = !learning.page || learning.page >= MAX_QURAN_PAGE;
 }
 function resetLearningPass() {
-  window.quranTilawa?.stop();
   learning.cursor = 0;
   learning.errors = new Set();
   learning.errorCount = 0;
@@ -967,14 +985,14 @@ function createLearningWords(page, verses) {
   }
   return result;
 }
-async function loadLearningPage(number) {
-  if (!Number.isInteger(number) || number < 1 || number > MAX_QURAN_PAGE) return;
-  await window.quranTilawa?.stop();
+async function loadLearningPage(number, {continuous=false}={}) {
+  if (!Number.isInteger(number) || number < 1 || number > MAX_QURAN_PAGE) return false;
+  if(!continuous && window.quranTilawa?.active()) return window.quranTilawa.navigate(number);
   const generation = ++learning.generation;
   lesson.Status.textContent = "Загрузка страницы…";
   try {
     const verses = await fetchQuranPage(number);
-    if (generation !== learning.generation) return;
+    if (generation !== learning.generation || state.activeView !== "learning") return false;
     const staging = document.createElement("div");
     const page = renderArabicPage(verses, number, 0, staging);
     const words = createLearningWords(page, verses);
@@ -986,12 +1004,15 @@ async function loadLearningPage(number) {
     lesson.Page.replaceChildren(page);
     resetLearningPass();
     try { localStorage.setItem(LEARNING_PAGE_KEY, String(number)); } catch {}
-    lesson.Status.textContent = "Нажмите «Начать чтение»";
+    lesson.Status.textContent = continuous ? "Слушаю чтение · офлайн" : "Нажмите «Читать»";
     window.quranTilawa?.refresh();
-    if (state.activeView === "learning") fitMushafText(page.querySelector(".mushaf-page-text"));
+    const text=page.querySelector(".mushaf-page-text");
+    if (state.activeView === "learning") {fitLearningText(text);document.fonts?.ready.then(()=>{if(text.isConnected&&state.activeView==="learning")fitLearningText(text);});}
     prefetchAdjacentPages(number);
+    return true;
   } catch {
     if (generation === learning.generation) lesson.Status.textContent = "Не удалось загрузить страницу. Повторите попытку.";
+    return false;
   }
 }
 function prepareLearning() {
@@ -1009,7 +1030,7 @@ function prepareLearning() {
 async function selectLearningSurah(chapterId) {
   closeMenu();
   setLearningChrome(false);
-  const generation = ++learning.generation;
+  const generation = learning.generation;
   lesson.Status.textContent = "Загрузка суры…";
   try {
     const verses = await fetchChapterVerses(chapterId);
@@ -1035,7 +1056,7 @@ lesson.Menu.addEventListener("click", () => {
 });
 lesson.Reveal.addEventListener("click", () => { if (window.quranTilawa?.active()) return; learning.revealed = !learning.revealed; refreshLearning(); });
 lesson.Hints.addEventListener("click", () => { learning.hints = !learning.hints; refreshLearning(); });
-lesson.Reset.addEventListener("click", resetLearningPass);
+lesson.Reset.addEventListener("click", () => { if(window.quranTilawa?.active()) window.quranTilawa.navigate(learning.page); else resetLearningPass(); });
 lesson.Previous.addEventListener("click", () => {setLearningChrome(false);loadLearningPage(learning.page - 1);});
 lesson.Next.addEventListener("click", () => {setLearningChrome(false);loadLearningPage(learning.page + 1);});
 let learningTouch = null, suppressLearningClick = 0;

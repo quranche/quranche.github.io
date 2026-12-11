@@ -2309,3 +2309,10 @@ body.learning-mode .scrim { display:block;position:fixed;z-index:91;inset:0;widt
 body.learning-mode.menu-open .scrim { opacity:1;visibility:visible;pointer-events:auto; }
 @media (orientation:landscape) {body.learning-mode #learningPage .mushaf-page-text { overflow:auto; }body.learning-mode #learningPage { touch-action:pan-y; }body.learning-mode .learning-panel { bottom:calc(max(8px,env(safe-area-inset-bottom)) + 64px); }}
 @media (prefers-reduced-motion:reduce) {body.learning-mode .learning-toolbar,body.learning-mode .learning-panel,body.learning-mode .bottom-nav,body.learning-mode .sidebar {transition:none;}}
+
+/* Safari: never use centered overflow as the font-fit measurement. */
+body.learning-mode #learningPage { -webkit-text-size-adjust:100%;text-size-adjust:100%; }
+body.learning-mode #learningPage .mushaf-page { padding-top:max(clamp(24px,6svh,64px),calc(env(safe-area-inset-top) + 10px));padding-bottom:max(clamp(20px,4svh,40px),calc(env(safe-area-inset-bottom) + 8px)); }
+body.learning-mode #learningPage .mushaf-page-text { align-self:stretch; align-content:start; width:100%;min-width:0;min-height:0;max-height:none; font-size:clamp(28px,9vw,46px);line-height:1.9; overflow:visible; }
+body.learning-mode #learningPage .mushaf-page[data-page-number="1"] .mushaf-page-text,body.learning-mode #learningPage .mushaf-page[data-page-number="2"] .mushaf-page-text { align-content:center; }
+@media(orientation:landscape){body.learning-mode #learningPage .mushaf-page-text {overflow:auto;}}

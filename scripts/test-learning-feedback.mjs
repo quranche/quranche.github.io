@@ -39,3 +39,10 @@ assert(!ai.includes('pronunciation.checked'),'No disabled-by-default setting');
 assert(app.includes('setLearningChrome(false)'));
 assert(app.includes('state.activeView === "learning" ? selectLearningSurah : navigateToChapter'));
 console.log('PASS: confirmed wrong word, short vowel, consonant substitution and shadda events count and stay hidden; pronunciation always enabled; shared surah drawer wired.');
+
+vm.runInContext(read(ai,'  function completion(t){','  async function advance(t){'),ctx);
+learning.pending.clear();take.segmentEnd=4;take.lastMatch={index:4,clean:true};learning.cursor=5;
+assert(ctx.completion(take));learning.pending.add(words[1].key);assert(!ctx.completion(take));learning.pending.clear();
+take.lastMatch.clean=false;assert(!ctx.completion(take));take.lastMatch.clean=true;take.lastMatch.index=3;assert(!ctx.completion(take));
+assert(ai.includes('engine.listen(transport'));assert(ai.includes('loadLearningPage(learning.page+1,{continuous:true})'));
+console.log('PASS: auto-turn gate requires last word and no unresolved errors; persistent transport wired.');

@@ -40,7 +40,7 @@
     if(f.git){const prefix=new TextEncoder().encode("blob "+f.bytes+"\0");payload=new Uint8Array(prefix.length+bytes.length);payload.set(prefix);payload.set(bytes,prefix.length);}
     if(hex(await crypto.subtle.digest(f.git?"SHA-1":"SHA-256",payload))!==f.hash)throw Error("Контрольная сумма файла не совпадает");
   }
-  function refresh(){mic.disabled=!installed||!engine||!learning.words.length||!!take?.stopping;mic.querySelector("span").textContent=take?"Стоп":"Читать";mic.setAttribute("aria-label",take?"Остановить чтение":"Начать чтение");mic.setAttribute("aria-pressed",String(!!take));lesson.Reset.disabled=!!take;lesson.Menu.disabled=!!take;}
+  function refresh(){mic.disabled=!installed||!engine||!learning.words.length||!!take?.stopping;mic.querySelector("span").textContent=take?"Стоп":"Читать";mic.setAttribute("aria-label",take?"Остановить чтение":"Начать чтение");mic.setAttribute("aria-pressed",String(!!take));lesson.Reset.disabled=!!take?.stopping;lesson.Menu.disabled=!!take?.stopping;}
   async function warm(){
     if(engine)return;
     if(warming)return warming;
@@ -161,6 +161,7 @@
     if(i===undefined)return;
     learning.reading=k;
     learning.cursor=Math.max(learning.cursor,i+1);
+    t.lastMatch={index:i,clean:o.per===0,time:e.timeMs};
     // Exact fresh evidence of the word itself, not a cursor jump or a later word, can clear a blocked word.
     const lo=t.index.get(keyOf(o.span?.start)), hi=t.index.get(keyOf(o.span?.end));
     const exact=o.confidence>=0.85&&o.per===0&&lo!==undefined&&hi!==undefined&&lo<=i&&i<=hi;
@@ -180,53 +181,123 @@
     }
     refreshLearning();
   }
+  // One live microphone transport; only recognition sessions rotate. Audio pushes are serialized,
+  // so page loading cannot feed a disposed session or lose queued microphone blocks.
+  const policy={confirm:{after:"delay",ms:900},minConfidence:0.6,pronunciation:true};
+  function beginSegment(t,start){
+    const [surah,ayah]=learning.words[start].key.split(":").map(Number);
+    let from=start;while(from>0&&learning.words[from-1].key.startsWith(surah+":"+ayah+":"))from--;
+    let end=start;while(end+1<learning.words.length&&learning.words[end+1].key.startsWith(surah+":"))end++;
+    t.session=engine.startMemorization({surah,fromAyah:ayah,toAyah:Number(learning.words[end].key.split(":")[1])},policy);
+    t.generation=learning.generation;t.index=new Map(learning.words.slice(from,end+1).map((w,i)=>[w.key,from+i]));
+    t.segmentEnd=end;t.lastMatch=null;t.blocked=new Set(learning.pending);t.correct=new Set();
+    t.issues=new Map();t.errorTime=new Map();t.countedMistakes=new Set();
+    learning.reading=learning.words[start].key;
+    t.unsubscribe=t.session.subscribe(e=>onEvent(t,e));
+    refreshLearning();refresh();
+  }
+  function finishHistory(t){
+    if(t.generation!==learning.generation||t.failed)return;
+    for(const k of t.correct)if(!t.blocked.has(k)&&!learning.errors.has(k)){learning.history.delete(k);learning.prior.delete(k);}
+    storeLearningHistory();
+  }
+  async function finishSegment(t){
+    const s=t.session;if(!s)return;
+    try{if(s.state==="active")await s.end();}finally{finishHistory(t);t.unsubscribe?.();s.dispose();t.session=null;}
+  }
+  function completion(t){
+    return !!t.lastMatch && t.lastMatch.clean && t.lastMatch.index===t.segmentEnd && learning.cursor>=t.segmentEnd+1 && !learning.pending.size && learning.words.length>0;
+  }
+  async function advance(t){
+    if(take!==t||t.stopping||state.activeView!=="learning"||!completion(t))return;
+    const next=t.segmentEnd+1;
+    await finishSegment(t);
+    if(take!==t||t.stopping||state.activeView!=="learning")return;
+    // end() may produce a late error. Stay on the page and listen again at the outstanding ayah.
+    if(learning.pending.size){
+      const index=learning.words.findIndex(w=>learning.pending.has(w.key));
+      beginSegment(t,Math.max(0,index));return;
+    }
+    if(next<learning.words.length){beginSegment(t,next);return;}
+    if(learning.page>=MAX_QURAN_PAGE){
+      t.finished=true;learning.reading=null;refreshLearning();lesson.Status.textContent="Коран прочитан · нажмите «Стоп»";setLearningChrome(true);return;
+    }
+    setLearningChrome(false);
+    if(!await loadLearningPage(learning.page+1,{continuous:true}))throw Error("Не удалось открыть следующую страницу");
+    if(take===t&&!t.stopping&&state.activeView==="learning"){beginSegment(t,0);lesson.Status.textContent="Слушаю чтение · офлайн";}
+  }
+  function enqueue(t,fn){
+    const result=t.queue.then(fn);t.queue=result.catch(()=>{});return result;
+  }
+  function navigate(number){
+    const t=take;if(!t)return loadLearningPage(number,{continuous:true});
+    if(t.stopping)return Promise.resolve(false);
+    // Keep the stream open even on a manual swipe or surah selection.
+    return enqueue(t,async()=>{
+      if(take!==t||t.stopping)return false;
+      await finishSegment(t);
+      if(take!==t||t.stopping||state.activeView!=="learning")return false;
+      t.finished=false;
+      const ok=await loadLearningPage(number,{continuous:true});
+      if(!ok){beginSegment(t,Math.min(learning.cursor,learning.words.length-1));return false;}
+      if(take===t&&!t.stopping){beginSegment(t,0);lesson.Status.textContent="Слушаю чтение · офлайн";}
+      return true;
+    }).catch(()=>{t.failed=true;stop();return false;});
+  }
   async function stop(){
     const t=take;if(!t)return;
     if(t.stopping)return t.stopping;
-    t.stopping=(async()=>{
-      try{if(t.microphone)await t.microphone.stop();else{t.prepared?.release();await t.session.end();}}
+    // Mark synchronously; queued page rotations cannot reopen a segment once Stop was pressed.
+    t.stopRequested=true;
+    t.stopping=Promise.resolve().then(async()=>{
+      try{if(t.microphone)await t.microphone.stop();else{t.prepared?.release();await t.queue;await finishSegment(t);}}
       catch{t.failed=true;}
       finally{
         if(take===t){
-          if(!t.failed&&t.generation===learning.generation){
-            for(const k of t.correct)if(!t.blocked.has(k)&&!learning.errors.has(k)){learning.history.delete(k);learning.prior.delete(k);}
-            storeLearningHistory();
-          }
-          t.unsubscribe?.();t.session.dispose();take=null;learning.reading=null;learning.due.clear();refreshLearning();refresh();
+          if(t.session){t.unsubscribe?.();t.session.dispose();}
+          take=null;learning.reading=null;learning.due.clear();refreshLearning();refresh();
           if(state.activeView==="learning")lesson.Status.textContent=t.failed?"Распознавание прервано.":"Чтение остановлено";
         }
       }
-    })();
+    });
     refresh();return t.stopping;
   }
   mic.addEventListener("click",()=>{
     if(take){stop();return;}
     if(!engine||!installed||!learning.words.length)return;
-    if(learning.cursor>=learning.words.length&&!learning.pending.size){resetLearningPass();}
-    let prepared,session,t;
+    if(learning.cursor>=learning.words.length&&!learning.pending.size)resetLearningPass();
+    let prepared,t;
     try{
-      // Open the microphone synchronously inside the user gesture (Safari).
       prepared=sdk.prepareMicrophone();
       const pendingIndex=learning.words.findIndex(w=>learning.pending.has(w.key));
       const start=pendingIndex>=0?pendingIndex:Math.min(learning.cursor,learning.words.length-1);
-      const [surah,ayah]=learning.words[start].key.split(":").map(Number);
-      let from=start;while(from>0&&learning.words[from-1].key.startsWith(surah+":"+ayah+":"))from--;
-      let end=start;while(end+1<learning.words.length&&learning.words[end+1].key.startsWith(surah+":"))end++;
-      const toAyah=Number(learning.words[end].key.split(":")[1]);
-      session=engine.startMemorization({surah,fromAyah:ayah,toAyah},{confirm:{after:"delay",ms:900},minConfidence:0.6,pronunciation:true});
-      t={prepared,session,generation:learning.generation,index:new Map(learning.words.slice(from,end+1).map((w,i)=>[w.key,from+i])),blocked:new Set(learning.pending),correct:new Set(),issues:new Map(),errorTime:new Map(),countedMistakes:new Set(),microphone:null,failed:false};
-      learning.revealed=false;learning.words.forEach(w=>{w.hint=false;});learning.reading=learning.words[start].key;
-      take=t;t.unsubscribe=session.subscribe(e=>onEvent(t,e));refreshLearning();refresh();
+      t={prepared,session:null,queue:Promise.resolve(),microphone:null,failed:false,finished:false,stopRequested:false};
+      learning.revealed=false;learning.words.forEach(w=>{w.hint=false;});
+      take=t;beginSegment(t,start);
+      // The SDK microphone keeps a reference to this transport rather than a single page session.
+      const transport={
+        get state(){return t.stopRequested?"ending":"active";},
+        pushAudio(samples,rate){
+          return enqueue(t,async()=>{
+            if(take!==t||t.stopRequested||t.finished||!t.session)return [];
+            const events=await t.session.pushAudio(samples,rate);
+            if(!t.stopRequested&&completion(t))await advance(t);
+            return events;
+          });
+        },
+        end(){return enqueue(t,async()=>{await finishSegment(t);return [];});}
+      };
       lesson.Status.textContent="Подключение микрофона…";
-      engine.listen(session,{prepared,onError:()=>{t.failed=true;stop();}}).then(async m=>{
+      setLearningChrome(false);
+      engine.listen(transport,{prepared,onError:()=>{t.failed=true;stop();}}).then(async m=>{
         if(take!==t||t.stopping){await m.stop().catch(()=>{});return;}
         t.microphone=m;lesson.Status.textContent="Слушаю чтение · офлайн";
-      }).catch(()=>{t.failed=true;prepared.release();stop().then(()=>{if(state.activeView==="learning")lesson.Status.textContent="Микрофон недоступен. Проверьте разрешение и повторите.";});});
-    }catch(e){prepared?.release();session?.dispose();take=null;refresh();lesson.Status.textContent="Не удалось начать чтение: "+e.message;}
+      }).catch(()=>{t.failed=true;prepared.release();stop().then(()=>{if(state.activeView==="learning"){setLearningChrome(true);lesson.Status.textContent="Микрофон недоступен. Проверьте разрешение и повторите.";}});});
+    }catch(e){prepared?.release();t?.session?.dispose();take=null;refresh();setLearningChrome(true);lesson.Status.textContent="Не удалось начать чтение: "+e.message;}
   });
   function leave(){epoch++;cancelled=true;stop();if(dialog.open)dialog.close();document.body.classList.remove("tilawa-not-installed");}
   document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="hidden")stop();});
   window.addEventListener("pagehide",()=>{take?.prepared?.release();stop();});
-  window.quranTilawa={enter,leave,stop,refresh,active:()=>!!take};
+  window.quranTilawa={enter,leave,stop,refresh,navigate,active:()=>!!take};
   if(state.activeView==="learning")enter();
 })();
