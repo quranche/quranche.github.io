@@ -54,7 +54,6 @@ learning.page=2;learning.cursor=5;learning.words=segmentWords;learning.pending.c
 take.segmentEnd=4;take.lastMatch={index:4,clean:true};take.stopping=null;take.session={state:'active',async end(){sessionCalls.push('end');},dispose(){sessionCalls.push('dispose');}};take.unsubscribe=()=>{};
 ctx.setLearningChrome=()=>{};ctx.loadLearningPage=async(n,opts)=>{assert.equal(opts.continuous,true);pageCalls.push(n);learning.page=n;learning.generation++;learning.cursor=0;return true;};
 ctx.refresh=()=>{};ctx.engine={startMemorization(passage,policy){sessionCalls.push('start');assert.equal(policy.pronunciation,true);return {state:'active',subscribe(){return ()=>{};}};}};
-vm.runInContext(read(ai,'  const policy={','  async function stop(){'),ctx);
 await ctx.advance(take);
 assert.deepEqual(pageCalls,[3]);assert.deepEqual(sessionCalls,['end','dispose','start']);assert.equal(learning.page,3);assert.equal(take.generation,learning.generation);
 assert.equal(take.lastMatch,null);await ctx.advance(take);assert.deepEqual(pageCalls,[3],'Duplicate event must not turn twice');
