@@ -1,7 +1,7 @@
 name: Quranche learning feedback regression
 on:
   push:
-    branches: [main, feature/learning-feedback, feature/learning-polish, feature/continuous-reading, feature/recitation-fixes, feature/compact-learning-controls, feature/learning-journal]
+    branches: [main, feature/learning-feedback, feature/learning-polish, feature/continuous-reading, feature/recitation-fixes, feature/compact-learning-controls, feature/learning-journal, feature/final-ayah]
     paths: ['tilawa-learning.js','app.js','styles.css','scripts/test-learning-feedback.mjs','.github/workflows/test-learning-feedback.yml']
   workflow_dispatch:
 permissions:

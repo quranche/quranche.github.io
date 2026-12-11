@@ -169,6 +169,7 @@
     const spanStart=t.index.get(keyOf(o.span?.start));
     if(spanStart!==undefined)for(let n=spanStart;n<=i;n++)learning.withdrawn.delete(learning.words[n].key);
     t.lastMatch={index:i,clean:o.per===0,time:e.timeMs};
+    if(t.furthest==null||i>t.furthest){t.furthest=i;t.lastAdvanceAt=t.audioMs??0;}
     if(i===t.segmentEnd)t.endMatch=t.lastMatch;
     if(t.retryKeys&&spanStart!==undefined){
       for(let n=spanStart;n<=i;n++){
@@ -205,8 +206,8 @@
     let end=start;while(end+1<learning.words.length&&learning.words[end+1].key.startsWith(surah+":"))end++;
     t.session=engine.startMemorization({surah,fromAyah:ayah,toAyah:Number(learning.words[end].key.split(":")[1])},policy);
     t.generation=learning.generation;t.index=new Map(learning.words.slice(from,end+1).map((w,i)=>[w.key,from+i]));
-    t.segmentEnd=end;t.lastMatch=null;t.endMatch=null;t.reachedEndAt=null;t.audioMs=0;t.quietMs=0;t.blocked=new Set(learning.pending);
-    t.retryKeys=retry?new Set(learning.pending):new Set();t.retryEvidence=new Set();t.journalSegment=Date.now().toString(36)+"-"+Math.random().toString(36).slice(2);t.correct=new Set();
+    t.segmentEnd=end;t.lastMatch=null;t.endMatch=null;t.reachedEndAt=null;t.audioMs=0;t.quietMs=0;t.furthest=null;t.lastAdvanceAt=0;t.blocked=new Set([...learning.pending,...learning.withdrawn]);
+    t.retryKeys=retry?new Set([...learning.pending,...learning.withdrawn]):new Set();t.retryEvidence=new Set();t.journalSegment=Date.now().toString(36)+"-"+Math.random().toString(36).slice(2);t.correct=new Set();
     t.issues=new Map();t.errorTime=new Map();t.countedMistakes=new Set();
     learning.reading=learning.words[start].key;
     t.unsubscribe=t.session.subscribe(e=>onEvent(t,e));
@@ -238,7 +239,14 @@
     return !!match && match.index===t.segmentEnd && learning.cursor>=t.segmentEnd+1 && learning.words.length>0;
   }
   function shouldFinalize(t){
-    if(!completion(t))return !!t.lastMatch && t.lastMatch.index===t.segmentEnd-1 && t.quietMs>=1500;
+    if(!completion(t)){
+      const furthest=t.furthest??t.lastMatch?.index;
+      if(furthest==null||furthest<t.segmentEnd-2)return false;
+      const stalled=(t.audioMs??0)-(t.lastAdvanceAt??0);
+      // A noisy room may never be digitally quiet. Force the decoder to finish its buffered tail after a bounded stall.
+      // No word is revealed by this timeout; only the model can emit its final lock.
+      return (furthest===t.segmentEnd-1&&t.quietMs>=1500)||(stalled>=8000)||(furthest===t.segmentEnd-2&&t.quietMs>=2300);
+    }
     if(t.reachedEndAt==null)return false;
     // Flush the actual model at a short pause, or after a bounded continuation at the last matched word.
     // The span PER is NOT an individual word score. Checker events decide whether a page is blocked.
@@ -262,7 +270,7 @@
       beginSegment(t,Math.max(0,index),{retry:true});lesson.Status.textContent="Повторите аят целиком с начала";setLearningChrome(true);return;
     }
     // A buffered final word may appear only in end(). Without it, stay on the page.
-    if(!completion(t)){beginSegment(t,Math.min(learning.cursor,t.segmentEnd),{retry:true});lesson.Status.textContent="Повторите последний аят целиком";setLearningChrome(true);return;}
+    if(!completion(t)){beginSegment(t,t.segmentEnd,{retry:true});lesson.Status.textContent="Последнее слово не распознано · повторите последний аят целиком";setLearningChrome(true);return;}
     if(next<learning.words.length){beginSegment(t,next);return;}
     if(learning.page>=MAX_QURAN_PAGE){
       t.finished=true;learning.reading=null;refreshLearning();lesson.Status.textContent="Коран прочитан · нажмите «Стоп»";setLearningChrome(true);return;
@@ -310,11 +318,11 @@
   mic.addEventListener("click",()=>{
     if(take){stop();return;}
     if(!engine||!installed||!learning.words.length)return;
-    if(learning.cursor>=learning.words.length&&!learning.pending.size)resetLearningPass();
+    if(learning.cursor>=learning.words.length&&!learning.pending.size&&!learning.withdrawn.size)resetLearningPass();
     let prepared,t;
     try{
       prepared=sdk.prepareMicrophone();
-      const pendingIndex=learning.words.findIndex(w=>learning.pending.has(w.key));
+      const pendingIndex=learning.words.findIndex(w=>learning.pending.has(w.key)||learning.withdrawn.has(w.key));
       const start=pendingIndex>=0?pendingIndex:Math.min(learning.cursor,learning.words.length-1);
       t={prepared,session:null,queue:Promise.resolve(),microphone:null,failed:false,finished:false,stopRequested:false,stats:Object.create(null)};
       learning.revealed=false;learning.words.forEach(w=>{w.hint=false;});

@@ -1,7 +1,7 @@
 name: Real audio full page regression
 on:
   push:
-    branches: [feature/recitation-fixes]
+    branches: [feature/recitation-fixes, feature/final-ayah]
     paths: ['tilawa-learning.js','app.js','scripts/test-real-page.mjs','.github/workflows/test-real-page.yml']
 permissions:
   contents: read
@@ -28,4 +28,15 @@ jobs:
           done
           ffmpeg -loglevel error -f concat -safe 0 -i files.txt -af "adelay=1200:all=1,apad=pad_dur=4" -ar 48000 -ac 1 /tmp/quranche-page2.wav
           ffprobe -v error -show_entries format=duration /tmp/quranche-page2.wav
-      - run: node scripts/test-real-page.mjs /tmp/quranche-page2.wav
+      - run: node scripts/test-real-page.mjs /tmp/quranche-page2.wav 2
+      - name: Prepare real Al-Fatiha recitation
+        run: |
+          mkdir -p /tmp/quranche-fatiha
+          cd /tmp/quranche-fatiha
+          for n in 001 002 003 004 005 006 007; do
+            curl --fail --location --silent --show-error --retry 2 "https://everyayah.com/data/Husary_128kbps/001${n}.mp3" -o "${n}.mp3"
+            ffmpeg -loglevel error -i "${n}.mp3" -ar 16000 -ac 1 "${n}.wav"
+            printf "file '%s.wav'\n" "$n" >> files.txt
+          done
+          ffmpeg -loglevel error -f concat -safe 0 -i files.txt -af "adelay=1200:all=1,apad=pad_dur=10" -ar 48000 -ac 1 /tmp/quranche-page1.wav
+      - run: node scripts/test-real-page.mjs /tmp/quranche-page1.wav 1

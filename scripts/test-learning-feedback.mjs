@@ -85,3 +85,9 @@ ctx.settleRetry(take);assert(!learning.pending.has(words[4].key),'fresh complete
 learning.pending.add(words[4].key);take.issues.set('new',{key:words[4].key,state:'confirmed'});ctx.settleRetry(take);assert(learning.pending.has(words[4].key),'new confirmed mistake remains hidden');
 take.issues.clear();take.retryEvidence.clear();ctx.settleRetry(take);assert(learning.pending.has(words[4].key),'no evidence does not clear word');
 console.log('PASS: retry clears stale final word only after fresh coverage and no conflicting checker event.');
+
+take.endMatch=null;take.lastMatch={index:3,clean:true};take.furthest=3;take.segmentEnd=4;take.lastAdvanceAt=1000;take.audioMs=9000;take.quietMs=0;
+assert(ctx.shouldFinalize(take),'noisy microphone must not block decoder flush indefinitely');
+take.audioMs=4000;assert(!ctx.shouldFinalize(take),'do not cut off a normally continuing recitation');
+take.furthest=1;take.audioMs=20000;assert(!ctx.shouldFinalize(take),'do not finalize far from end');
+console.log('PASS: noisy near-end stall flushes decoder; no timeout promotes a missing word.');

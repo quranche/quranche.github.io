@@ -5,6 +5,7 @@ import {resolve,extname,sep} from 'node:path';
 import assert from 'node:assert/strict';
 const root=process.cwd();
 const wav=resolve(process.argv[2]||'');
+const surah=Number(process.argv[3]||2);const target=String(surah+1);
 const mime={'.html':'text/html','.js':'text/javascript','.mjs':'text/javascript','.json':'application/json','.css':'text/css','.wasm':'application/wasm','.woff2':'font/woff2','.ttf':'font/ttf','.png':'image/png','.webmanifest':'application/manifest+json'};
 const server=createServer(async(req,res)=>{
  try{
@@ -30,8 +31,8 @@ try {
  await page.locator('#tilawaDownload').click();
  await page.waitForFunction(()=>!document.getElementById('tilawaMic').disabled,null,{timeout:180000});
  await page.locator('#learningMenu').click();
- await page.locator('#surahList [data-chapter="2"]').click();
- await page.waitForFunction(()=>document.querySelector('#learningPage .mushaf-page')?.dataset.pageNumber==='2');
+ await page.locator('#surahList [data-chapter="'+surah+'"]').click();
+ await page.waitForFunction(n=>document.querySelector('#learningPage .mushaf-page')?.dataset.pageNumber===String(n),surah);
  await page.locator('#learningPage').click({position:{x:195,y:350}});
  await ctx.setOffline(true);
  await page.locator('#tilawaMic').click();
@@ -40,11 +41,11 @@ try {
  while(Date.now()<deadline){
   const snapshot=await page.evaluate(()=>({page:document.querySelector('#learningPage .mushaf-page')?.dataset.pageNumber,progress:document.getElementById('learningProgress').textContent,errors:document.getElementById('learningErrors').textContent,detail:window.quranTilawa.diagnostics()}));
   const str=JSON.stringify(snapshot);if(str!==previous){console.log(str);previous=str;}
-  if(snapshot.page==='3'){advanced=true;break;}
+  if(snapshot.page===target){advanced=true;break;}
   await new Promise(r=>setTimeout(r,1000));
  }
  assert(advanced,'Full real recording did not turn page: '+previous);
  assert.equal(await page.locator('#tilawaMic').getAttribute('aria-pressed'),'true');
  assert.deepEqual(outside,[]);assert.deepEqual(errors,[]);
- console.log('PASS: real Al-Baqara 2:1–5 recording turned page 2 to 3 offline with microphone still on.');
+ console.log('PASS: real complete opening page recording turned to next page offline with microphone still on.');
 }finally{await browser.close();server.close();}

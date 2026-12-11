@@ -1,5 +1,5 @@
 const CHECHEN_TRANSLATION_ID = 106;
-const CURRENT_APP_VERSION = "2026.12.12.40";
+const CURRENT_APP_VERSION = "2026.12.12.41";
 const LAST_SEEN_VERSION_KEY = "quran-chechen-last-seen-version";
 const ACCEPTED_UPDATE_KEY = "quran-chechen-accepted-update-v2";
 const BASMALA = "بِسْمِ ٱللَّهِ ٱلرَّحْمَـٰنِ ٱلرَّحِيمِ";
@@ -932,7 +932,15 @@ try {
 const journalDialog=document.getElementById("learningJournal"),journalList=document.getElementById("learningJournalList");
 let journalAll=false;
 function learningErrorLabel(kind){
-  return ({wrong_word:"Неправильное слово",added_word:"Лишние слова",omitted_word:"Пропущенное слово",skipped_passage:"Пропуск отрывка",short_vowel:"Огласовка",missing_shadda:"Шадда",madd_natural:"Мадд",tafkheem:"Тафхим",ghunna:"Гунна",qalqalah:"Калькаля"})[kind]||(String(kind).startsWith("consonant_")?"Произношение буквы":"Произношение");
+  return ({wrong_word:"Неправильное слово",added_word:"Лишние слова",omitted_word:"Пропущенное слово",skipped_passage:"Пропуск отрывка",short_vowel:"Огласовка",missing_shadda:"Шадда",madd_natural:"Мадд",tafkheem:"Тафхим — утолщение звука",ghunna:"Гунна",qalqalah:"Калькаля"})[kind]||(String(kind).startsWith("consonant_")?"Произношение буквы":"Произношение");
+}
+function learningArticulation(kind,value){
+  const meanings={
+    tafkheem:{moraqaq:"Мягкое (тонкое) произношение",low_mofakham:"Утолщённое произношение, меньшая степень",mofakham:"Утолщённое (твёрдое) произношение"},
+    ghunna:{none:"Без гунны",nasal:"Носовое звучание",held:"Продлённое носовое звучание"},
+    qalqalah:{none:"Без калькали",sughra:"Малая калькаля",kubra:"Большая калькаля"}
+  };
+  return meanings[kind]?.[value]||null;
 }
 function saveLearningJournal(){
   try{localStorage.setItem(LEARNING_JOURNAL_KEY,JSON.stringify(learningJournal));}catch{}
@@ -979,8 +987,14 @@ function renderLearningJournal(){
       }
       context.append(document.createTextNode(item.context.slice(cursor)));card.append(context);
     }
-    if(!hide&&item.expectedPhones)card.append(el("p","learning-journal-phones","Ожидаемые фонемы: "+item.expectedPhones));
-    card.append(el("span","learning-journal-label","Распознано (фонемы)"),el("p","learning-journal-phones",item.observed||"Движок не передал распознанные звуки"));
+    const expectedArt=learningArticulation(item.kind,item.expectedPhones),heardArt=learningArticulation(item.kind,item.observed);
+    if(expectedArt)card.append(el("p","learning-journal-phones","Ожидаемое произношение: "+expectedArt));
+    if(heardArt)card.append(el("span","learning-journal-label","Как услышала модель"),el("p","learning-journal-phones",heardArt));
+    else {
+      if(!hide&&item.expectedPhones&&!expectedArt)card.append(el("p","learning-journal-phones","Ожидаемые звуки (фонемы): "+item.expectedPhones));
+      card.append(el("span","learning-journal-label","Распознано (фонемы)"),el("p","learning-journal-phones",item.observed||"Движок не передал распознанные звуки"));
+    }
+    if(["tafkheem","ghunna","qalqalah","madd_natural"].includes(item.kind))card.append(el("p","learning-journal-meta","Замечание к произношению, не замена слова. Может быть неточным."));
     journalList.append(card);
   }
 }
