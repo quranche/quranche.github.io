@@ -1,5 +1,5 @@
 const CHECHEN_TRANSLATION_ID = 106;
-const CURRENT_APP_VERSION = "2026.12.11.32";
+const CURRENT_APP_VERSION = "2026.12.11.33";
 const LAST_SEEN_VERSION_KEY = "quran-chechen-last-seen-version";
 const ACCEPTED_UPDATE_KEY = "quran-chechen-accepted-update-v2";
 const BASMALA = "بِسْمِ ٱللَّهِ ٱلرَّحْمَـٰنِ ٱلرَّحِيمِ";
@@ -352,18 +352,18 @@ function prefetchAdjacentPages(pageNumber) {
   });
 }
 
-function renderChapterList(query = "") {
+function renderChapterList(query = "", list = elements.list, activeChapter = state.activeChapter, navigate = navigateToChapter) {
   const normalized = query.trim().toLocaleLowerCase("ru");
   const filtered = state.chapters.filter((chapter) => {
     return String(chapter.id).includes(normalized) || chapter.name_arabic.includes(normalized);
   });
 
-  elements.list.replaceChildren();
+  list.replaceChildren();
   if (!filtered.length) {
     const empty = document.createElement("p");
     empty.className = "empty-list";
     empty.textContent = "Сура не найдена";
-    elements.list.append(empty);
+    list.append(empty);
     return;
   }
 
@@ -371,9 +371,9 @@ function renderChapterList(query = "") {
   filtered.forEach((chapter) => {
     const button = document.createElement("button");
     button.type = "button";
-    button.className = `surah-link${chapter.id === state.activeChapter ? " active" : ""}`;
+    button.className = `surah-link${chapter.id === activeChapter ? " active" : ""}`;
     button.dataset.chapter = chapter.id;
-    button.setAttribute("aria-current", chapter.id === state.activeChapter ? "page" : "false");
+    button.setAttribute("aria-current", chapter.id === activeChapter ? "page" : "false");
 
     const index = document.createElement("span");
     index.className = "surah-index";
@@ -394,11 +394,11 @@ function renderChapterList(query = "") {
     arabic.textContent = surahDisplayName(chapter);
 
     button.append(index, info, arabic);
-    button.addEventListener("click", () => navigateToChapter(chapter.id));
+    button.addEventListener("click", () => navigate(chapter.id));
     fragment.append(button);
   });
 
-  elements.list.append(fragment);
+  list.append(fragment);
 }
 
 function setLoading() {
@@ -598,7 +598,7 @@ function fitMushafText(text) {
   text.style.fontSize = `${fitted}px`;
 }
 
-function renderArabicPage(verses, pageNumber, direction = 0) {
+function renderArabicPage(verses, pageNumber, direction = 0, learningTarget = null) {
   const page = document.createElement("article");
   page.className = "mushaf-page";
   // Animate only the incoming, fully laid-out page, never the drag itself.
@@ -644,6 +644,7 @@ function renderArabicPage(verses, pageNumber, direction = 0) {
   footer.className = "mushaf-page-number";
   footer.textContent = pageNumber;
   page.append(header, text, footer);
+  if (learningTarget) { learningTarget.replaceChildren(page); return page; }
   clearMushafSelection();
   elements.verses.replaceChildren(page);
   elements.verses.setAttribute("aria-busy", "false");
@@ -826,6 +827,7 @@ document.addEventListener("visibilitychange", () => { if (document.visibilitySta
 let translationReturnPosition = null;
 function setActiveView(view) {
   const previousView = state.activeView;
+  if (previousView === "learning" && view !== "learning" && lesson.Surahs.open) lesson.Surahs.close();
   if (previousView === "reader" && view !== "reader" && state.readingMode === "translation") {
     saveTranslationPosition();
     translationReturnPosition = { chapter: state.activeChapter, top: window.scrollY, reader: elements.reader.scrollTop, verses: elements.verses.scrollTop };
@@ -856,7 +858,7 @@ function setActiveView(view) {
     if (state.readingMode === "arabic") setMushafChrome(true, { autoHide: false });
     closeMenu();
     renderNotes();
-    document.title = "Заметки";
+    document.title = "Тептар";
     window.scrollTo({ top: 0, behavior: "instant" });
   } else if (view === "learning") {
     if (state.readingMode === "arabic") setMushafChrome(true, { autoHide: false });
@@ -868,7 +870,7 @@ function setActiveView(view) {
     if (state.readingMode === "arabic") setMushafChrome(true, { autoHide: false });
     closeMenu();
     renderBookmarks();
-    document.title = "Закладки";
+    document.title = "Билгалонаш";
     window.scrollTo({ top: 0, behavior: "instant" });
   } else {
     if (state.readingMode === "arabic") {
@@ -891,71 +893,157 @@ function setActiveView(view) {
 }
 
 
-// Independent manual memorization session. Uses source text without normalization.
-const learning = { chapter: null, verses: [], index: 0, revealed: false, generation: 0 };
-const lesson = Object.fromEntries(["Chapter","Status","Card","Counter","Ayah","Placeholder","Reveal","Next","Reset"].map(key => [key, document.getElementById("learning" + key)]));
-function prepareLearning() {
-  if (!state.chapters.length) {
-    lesson.Status.textContent = "Список сур пока недоступен.";
-    return;
-  }
-  if (lesson.Chapter.disabled) {
-    for (const chapter of state.chapters) {
-      const option = document.createElement("option");
-      option.value = String(chapter.id);
-      option.textContent = chapter.id + " · " + surahDisplayName(chapter);
-      lesson.Chapter.append(option);
-    }
-    lesson.Chapter.disabled = false;
-    lesson.Chapter.value = String(state.activeChapter);
-  }
-  if (!learning.verses.length) loadLearningChapter();
+// Separate learning page and local word-level self-check history.
+const LEARNING_HISTORY_KEY = "quranche-learning-errors-v1";
+const LEARNING_PAGE_KEY = "quranche-learning-page-v1";
+const learning = { page: 0, chapter: 1, generation: 0, words: [], cursor: 0, errors: new Set(), prior: new Set(), revealed: false, hints: true, history: new Set() };
+try {
+  const saved = JSON.parse(localStorage.getItem(LEARNING_HISTORY_KEY) || "[]");
+  if (Array.isArray(saved)) learning.history = new Set(saved.filter(key => typeof key === "string" && /^\d+:\d+:\d+$/.test(key)));
+} catch {}
+const lesson = Object.fromEntries(["Menu","MenuClose","Surahs","SurahList","Page","Status","Errors","Progress","Previous","Next","Reveal","Correct","Mark","Hints","Reset"].map(key => [key, document.getElementById("learning" + key)]));
+function storeLearningHistory() {
+  try { localStorage.setItem(LEARNING_HISTORY_KEY, JSON.stringify([...learning.history])); }
+  catch { lesson.Status.textContent = "Не удалось сохранить историю ошибок на устройстве."; }
 }
-async function loadLearningChapter() {
-  const chapterId = Number(lesson.Chapter.value);
-  const chapter = state.chapters.find(item => item.id === chapterId);
-  if (!chapter) return;
+function refreshLearning() {
+  for (const [index, word] of learning.words.entries()) {
+    const visible = learning.revealed || index < learning.cursor || word.hint;
+    word.node.classList.toggle("learning-hidden-word", !visible);
+    word.node.classList.toggle("learning-prior-error", learning.hints && learning.prior.has(word.key) && !visible);
+    word.node.classList.toggle("learning-current-error", learning.errors.has(word.key) && visible);
+    word.node.setAttribute("aria-hidden", String(!visible));
+  }
+  lesson.Errors.textContent = "Ошибки: " + learning.errors.size;
+  lesson.Progress.textContent = "Проверено: " + learning.cursor + " / " + learning.words.length;
+  lesson.Reveal.setAttribute("aria-pressed", String(learning.revealed));
+  lesson.Hints.setAttribute("aria-pressed", String(learning.hints));
+  lesson.Correct.disabled = lesson.Mark.disabled = learning.cursor >= learning.words.length;
+  lesson.Previous.disabled = learning.page <= 1;
+  lesson.Next.disabled = !learning.page || learning.page >= MAX_QURAN_PAGE;
+}
+function resetLearningPass() {
+  learning.cursor = 0;
+  learning.errors = new Set();
+  learning.prior = new Set(learning.history);
+  learning.revealed = false;
+  learning.words.forEach(word => { word.hint = false; });
+  refreshLearning();
+}
+function assessLearningWord(correct) {
+  const word = learning.words[learning.cursor];
+  if (!word) return;
+  if (correct) learning.history.delete(word.key);
+  else {
+    learning.errors.add(word.key);
+    learning.history.add(word.key);
+    try { if (typeof navigator.vibrate === "function") navigator.vibrate(45); } catch {}
+  }
+  learning.cursor++;
+  storeLearningHistory();
+  refreshLearning();
+}
+function createLearningWords(page, verses) {
+  const result = [];
+  for (const [index, ayah] of [...page.querySelectorAll(".mushaf-ayah-text")].entries()) {
+    const verse = verses[index], source = verse.text_uthmani;
+    const fragment = document.createDocumentFragment();
+    let cursor = 0, wordNumber = 0;
+    for (const match of source.matchAll(/\S+/gu)) {
+      fragment.append(document.createTextNode(source.slice(cursor, match.index)));
+      const token = match[0];
+      // Quran stop marks separated by spaces are not counted as spoken words.
+      if (!/\p{L}/u.test(token)) fragment.append(document.createTextNode(token));
+      else {
+        const node = document.createElement("span");
+        node.className = "learning-word";
+        renderQuranSourceText(node, token);
+        const word = { key: verse.verse_key + ":" + (++wordNumber), node, hint: false };
+        result.push(word);
+        node.addEventListener("click", () => { word.hint = !word.hint; refreshLearning(); });
+        fragment.append(node);
+      }
+      cursor = match.index + token.length;
+    }
+    fragment.append(document.createTextNode(source.slice(cursor)));
+    if (fragment.textContent !== source) throw new Error("Quran text integrity mismatch");
+    ayah.replaceChildren(fragment);
+  }
+  return result;
+}
+async function loadLearningPage(number) {
+  if (!Number.isInteger(number) || number < 1 || number > MAX_QURAN_PAGE) return;
   const generation = ++learning.generation;
-  learning.verses = [];
-  lesson.Card.hidden = true;
+  lesson.Status.textContent = "Загрузка страницы…";
+  try {
+    const verses = await fetchQuranPage(number);
+    if (generation !== learning.generation) return;
+    const staging = document.createElement("div");
+    const page = renderArabicPage(verses, number, 0, staging);
+    const words = createLearningWords(page, verses);
+    if (!words.length) throw new Error("No words");
+    learning.words = words;
+    learning.page = number;
+    learning.chapter = verseChapterId(verses[0]);
+    lesson.Page.replaceChildren(page);
+    resetLearningPass();
+    try { localStorage.setItem(LEARNING_PAGE_KEY, String(number)); } catch {}
+    lesson.Status.textContent = "Ручная проверка · без распознавания голоса";
+    if (state.activeView === "learning") fitMushafText(page.querySelector(".mushaf-page-text"));
+    prefetchAdjacentPages(number);
+  } catch {
+    if (generation === learning.generation) lesson.Status.textContent = "Не удалось загрузить страницу. Повторите попытку.";
+  }
+}
+function prepareLearning() {
+  if (!state.chapters.length) { lesson.Status.textContent = "Список сур пока недоступен."; return; }
+  if (!learning.page) {
+    let saved = 0;
+    try { saved = Number(localStorage.getItem(LEARNING_PAGE_KEY)); } catch {}
+    loadLearningPage(Number.isInteger(saved) && saved >= 1 && saved <= MAX_QURAN_PAGE ? saved : state.activePage);
+  } else {
+    refreshLearning();
+    const text = lesson.Page.querySelector(".mushaf-page-text");
+    if (text) fitMushafText(text);
+  }
+}
+async function selectLearningSurah(chapterId) {
+  lesson.Surahs.close();
+  const generation = ++learning.generation;
   lesson.Status.textContent = "Загрузка суры…";
   try {
     const verses = await fetchChapterVerses(chapterId);
     if (generation !== learning.generation) return;
-    if (verses.length !== chapter.verses_count || verses.some((v, i) => v.verse_key !== chapterId + ":" + (i + 1) || typeof v.text_uthmani !== "string" || !v.text_uthmani.length)) throw new Error("Incomplete chapter");
-    learning.chapter = chapterId;
-    learning.verses = verses;
-    learning.index = 0;
-    learning.revealed = false;
-    lesson.Status.textContent = "";
-    renderLearningAyah();
+    const number = Number(verses[0]?.page_number);
+    if (!Number.isInteger(number) || number < 1 || number > MAX_QURAN_PAGE) throw new Error("Missing page");
+    await loadLearningPage(number);
   } catch {
-    if (generation !== learning.generation) return;
-    lesson.Status.textContent = "Не удалось загрузить суру. Выберите другую суру или откройте раздел повторно.";
+    if (generation === learning.generation) lesson.Status.textContent = "Не удалось открыть суру.";
   }
 }
-function renderLearningAyah() {
-  const verse = learning.verses[learning.index];
-  if (!verse) return;
-  lesson.Card.hidden = false;
-  lesson.Counter.textContent = "Аят " + (learning.index + 1) + " / " + learning.verses.length;
-  renderQuranSourceText(lesson.Ayah, verse.text_uthmani);
-  lesson.Ayah.hidden = !learning.revealed;
-  lesson.Placeholder.hidden = learning.revealed;
-  lesson.Reveal.textContent = learning.revealed ? "Скрыть аят" : "Показать аят";
-  lesson.Reveal.setAttribute("aria-expanded", String(learning.revealed));
-  lesson.Next.disabled = !learning.revealed || learning.index >= learning.verses.length - 1;
-  lesson.Status.textContent = learning.revealed && learning.index === learning.verses.length - 1 ? "Последний аят суры." : "";
-}
-lesson.Chapter.addEventListener("change", loadLearningChapter);
-lesson.Reveal.addEventListener("click", () => { learning.revealed = !learning.revealed; renderLearningAyah(); });
-lesson.Next.addEventListener("click", () => {
-  if (!learning.revealed || learning.index >= learning.verses.length - 1) return;
-  learning.index++;
-  learning.revealed = false;
-  renderLearningAyah();
+lesson.Menu.addEventListener("click", () => {
+  renderChapterList("", lesson.SurahList, learning.chapter, selectLearningSurah);
+  if (!lesson.Surahs.open) lesson.Surahs.showModal();
 });
-lesson.Reset.addEventListener("click", () => { learning.index = 0; learning.revealed = false; renderLearningAyah(); });
+lesson.MenuClose.addEventListener("click", () => lesson.Surahs.close());
+lesson.Reveal.addEventListener("click", () => { learning.revealed = !learning.revealed; refreshLearning(); });
+lesson.Correct.addEventListener("click", () => assessLearningWord(true));
+lesson.Mark.addEventListener("click", () => assessLearningWord(false));
+lesson.Hints.addEventListener("click", () => { learning.hints = !learning.hints; refreshLearning(); });
+lesson.Reset.addEventListener("click", resetLearningPass);
+lesson.Previous.addEventListener("click", () => loadLearningPage(learning.page - 1));
+lesson.Next.addEventListener("click", () => loadLearningPage(learning.page + 1));
+let learningTouch = null;
+lesson.Page.addEventListener("touchstart", event => { const t = event.touches[0]; learningTouch = t && {x:t.clientX,y:t.clientY}; }, {passive:true});
+lesson.Page.addEventListener("touchend", event => {
+  const t = event.changedTouches[0], start = learningTouch; learningTouch = null;
+  if (!t || !start) return;
+  const dx = t.clientX-start.x, dy = t.clientY-start.y;
+  if (Math.abs(dx)>65 && Math.abs(dx)>Math.abs(dy)*1.5) loadLearningPage(learning.page + (dx>0?1:-1));
+}, {passive:true});
+lesson.Page.addEventListener("touchcancel", () => { learningTouch = null; });
+window.addEventListener("resize", () => { if (state.activeView === "learning") { const text = lesson.Page.querySelector(".mushaf-page-text"); if (text) fitMushafText(text); } });
+refreshLearning();
 
 // Render only inert translation markup; source JSON is never rewritten.
 function safeTranslationFragment(html) {

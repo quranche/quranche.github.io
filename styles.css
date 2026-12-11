@@ -2234,21 +2234,34 @@ html[data-theme="light"] .mushaf-page .mushaf-surah-opening > p:first-child::aft
   transform: scaleX(-1);
 }
 
-/* Independent learning view; no changes to Quran reader text or layout. */
-.bottom-nav-item { flex-direction: column; gap: 4px; padding: 6px 2px; font-size: clamp(10px, 2.8vw, 13px); }
-.learning-view { width: min(760px, calc(100% - 28px)); margin: 0 auto; padding: 32px 0 100px; min-width: 0; }
+
+/* Independent learning view, with the original Mushaf page renderer. */
+.bottom-nav-item { flex-direction: column; gap: 4px; padding: 6px 2px; font-size: clamp(9px, 2.7vw, 13px); }
+.learning-view { width: min(940px,100%); margin: 0 auto; padding: 0 0 100px; min-width: 0; }
 .learning-view [hidden] { display: none !important; }
-.learning-view .notes-header { margin-bottom: 24px; }
-.learning-view .notes-header h2 { font-size: clamp(27px, 6vw, 40px); letter-spacing: 0; }
-.learning-controls { display: grid; gap: 12px; }
-.learning-description, #learningStatus { color: var(--muted); font-size: 14px; line-height: 1.5; margin: 0; }
-.learning-view select, .learning-actions button { min-height: 44px; padding: 10px 12px; border: 1px solid var(--reader-gold, #d9b66f); border-radius: 12px; background: var(--surface); color: var(--ink); font: inherit; }
-.learning-view select { width: 100%; }
-.learning-card { margin-top: 20px; padding: 18px; border: 1px solid var(--line); border-radius: 18px; background: var(--surface); }
-.learning-placeholder { text-align: center; padding: 36px 0; color: var(--muted); }
-.learning-ayah { margin: 20px 0; text-align: center; overflow-wrap: normal; }
-.learning-actions { display: grid; gap: 8px; }
-.learning-actions button:first-child { color: var(--reader-gold-text, #e8c986); }
-.learning-actions button:disabled { opacity: .45; cursor: default; }
-body.learning-mode .topbar .menu-button { visibility: hidden; pointer-events: none; }
-body.learning-mode .topbar .font-control { display: none; }
+body.learning-mode .topbar { display: none !important; }
+.learning-toolbar { display: flex; align-items: center; justify-content: space-between; padding: max(8px,env(safe-area-inset-top)) 16px 8px; color: var(--reader-gold-text); }
+.learning-toolbar button,.learning-buttons button { min-width: 38px; min-height: 38px; border: 1px solid var(--line); border-radius: 50%; color: var(--ink); background: var(--surface); font: inherit; font-size: 21px; cursor: pointer; }
+#learningPage .mushaf-page { height: max(400px,calc(100dvh - 260px)); padding: 12px clamp(12px,4vw,48px) 12px; gap: 12px; grid-template-columns: minmax(0,1fr); margin: auto; }
+#learningPage .mushaf-page-text { align-self: center; min-width: 0; text-align: justify; text-align-last: center; }
+#learningPage .mushaf-page[data-page-number="1"] .mushaf-page-text,#learningPage .mushaf-page[data-page-number="2"] .mushaf-page-text { text-align: center; }
+#learningPage .mushaf-page-header { font-size: clamp(12px,3vw,16px); }
+.learning-word { cursor: pointer; }
+.learning-hidden-word,.learning-hidden-word * { color: transparent !important; text-shadow: none !important; }
+.learning-hidden-word { text-decoration: underline; text-decoration-color: rgba(130,130,130,.13); text-decoration-thickness: 1px; text-underline-offset: .3em; }
+.learning-prior-error { background: rgba(202,77,92,.10); text-decoration-color: rgba(202,77,92,.32); border-radius: .18em; }
+.learning-current-error { background: rgba(202,77,92,.22); border-radius: .18em; }
+.learning-panel { margin: 8px auto 0; max-width: 480px; padding: 10px 12px; background: var(--surface); border-radius: 16px; }
+#learningStatus,.learning-panel small { display: block; color: var(--muted); font-size: 11px; text-align: center; margin: 2px 0; }
+.learning-stats,.learning-buttons { display: flex; align-items: center; justify-content: center; gap: 6px; margin: 8px 0; }
+.learning-stats span { border-radius: 18px; padding: 5px 10px; font-size: 12px; background: var(--surface-soft); color: var(--ink); }
+#learningErrors { background: #934452; color: white; }
+.learning-buttons button { width: 42px; height: 42px; display: grid; place-items: center; }
+.learning-buttons button svg { width: 21px; height: 21px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.learning-buttons button[aria-pressed="true"] { border-color: var(--reader-gold); color: var(--reader-gold-text); }
+.learning-buttons button:disabled { opacity: .35; cursor: default; }
+.learning-surahs { width: min(480px,calc(100% - 24px)); max-height: 88dvh; padding: 18px; border: 1px solid var(--line); border-radius: 18px; background: var(--bg); color: var(--ink); }
+.learning-surahs[open] { display: flex; flex-direction: column; }
+.learning-surahs .surah-list { overflow-y: auto; min-height: 0; }
+.learning-surahs::backdrop { background: rgba(0,0,0,.65); }
+@media (orientation: landscape) { #learningPage .mushaf-page { height: auto; min-height: 65dvh; overflow: visible; } #learningPage .mushaf-page-text { overflow: visible; max-height: none; } }
