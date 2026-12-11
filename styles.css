@@ -2159,3 +2159,38 @@ body.arabic-reading-mode:not(.library-mode) .mushaf-page[data-page-number="2"] .
     max-height: calc(100% - clamp(0px, 5svh, 48px));
   }
 }
+
+/* Surah title ornaments only: paint inside the existing boxes, without reflow. */
+.mushaf-page {
+  --surah-frame-gold: #e2bf79;
+  --surah-frame-fine: #ad8747;
+  --surah-frame-ground: #000;
+}
+html[data-theme="light"] .mushaf-page {
+  --surah-frame-gold: #a27b34;
+  --surah-frame-fine: #c4a36a;
+  --surah-frame-ground: var(--bg);
+}
+.mushaf-page .mushaf-page-header > span:last-child {
+  border-color: var(--surah-frame-gold);
+  box-shadow: inset 0 0 0 0.9px var(--surah-frame-gold);
+}
+.mushaf-page .mushaf-surah-opening > p:first-child {
+  border-color: var(--surah-frame-gold);
+  border-radius: 6px;
+  box-shadow:
+    inset 0 0 0 1px var(--surah-frame-gold),
+    inset 0 0 0 3px var(--surah-frame-ground),
+    inset 0 0 0 4px var(--surah-frame-fine);
+}
+.mushaf-page .mushaf-surah-opening > p:first-child::before,
+.mushaf-page .mushaf-surah-opening > p:first-child::after,
+html[data-theme="light"] .mushaf-page .mushaf-surah-opening > p:first-child::before,
+html[data-theme="light"] .mushaf-page .mushaf-surah-opening > p:first-child::after {
+  border-color: var(--surah-frame-gold);
+  background: radial-gradient(circle, var(--surah-frame-gold) 0 13%, transparent 16%);
+  box-shadow:
+    inset 0 0 0 0.8px var(--surah-frame-gold),
+    0 0 0 .11em var(--surah-frame-ground),
+    0 0 0 calc(.11em + 1.3px) var(--surah-frame-gold);
+}
