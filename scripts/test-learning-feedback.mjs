@@ -46,3 +46,20 @@ assert(ctx.completion(take));learning.pending.add(words[1].key);assert(!ctx.comp
 take.lastMatch.clean=false;assert(!ctx.completion(take));take.lastMatch.clean=true;take.lastMatch.index=3;assert(!ctx.completion(take));
 assert(ai.includes('engine.listen(transport'));assert(ai.includes('loadLearningPage(learning.page+1,{continuous:true})'));
 console.log('PASS: auto-turn gate requires last word and no unresolved errors; persistent transport wired.');
+
+// Execute the production page rotation with test sessions. This validates orchestration, not speech inference.
+const pageCalls=[],sessionCalls=[];
+const segmentWords=words.map(w=>({...w}));
+learning.page=2;learning.cursor=5;learning.words=segmentWords;learning.pending.clear();
+take.segmentEnd=4;take.lastMatch={index:4,clean:true};take.stopping=null;take.session={state:'active',async end(){sessionCalls.push('end');},dispose(){sessionCalls.push('dispose');}};take.unsubscribe=()=>{};
+ctx.setLearningChrome=()=>{};ctx.loadLearningPage=async(n,opts)=>{assert.equal(opts.continuous,true);pageCalls.push(n);learning.page=n;learning.generation++;learning.cursor=0;return true;};
+ctx.refresh=()=>{};ctx.engine={startMemorization(passage,policy){sessionCalls.push('start');assert.equal(policy.pronunciation,true);return {state:'active',subscribe(){return ()=>{};}};}};
+vm.runInContext(read(ai,'  const policy={','  async function stop(){'),ctx);
+await ctx.advance(take);
+assert.deepEqual(pageCalls,[3]);assert.deepEqual(sessionCalls,['end','dispose','start']);assert.equal(learning.page,3);assert.equal(take.generation,learning.generation);
+assert.equal(take.lastMatch,null);await ctx.advance(take);assert.deepEqual(pageCalls,[3],'Duplicate event must not turn twice');
+// A late confirmed error emitted at the end of inference must prevent page turning.
+learning.cursor=5;take.segmentEnd=4;take.lastMatch={index:4,clean:true};take.session={state:'active',async end(){learning.pending.add(words[1].key);},dispose(){}};
+await ctx.advance(take);
+assert.deepEqual(pageCalls,[3]);assert(learning.pending.has(words[1].key));assert(take.session,'Listening resumes on the same page');
+console.log('PASS: actual rotation advances once, starts next segment, blocks late unresolved error.');
