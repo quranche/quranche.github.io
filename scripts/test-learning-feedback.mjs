@@ -67,3 +67,8 @@ learning.pending.clear();learning.withdrawn.clear();learning.cursor=5;take.segme
 assert(!ctx.shouldFinalize(take));take.audioMs=1500;take.quietMs=500;assert(ctx.shouldFinalize(take));
 take.lastMatch.index=3;assert(!ctx.shouldFinalize(take),'do not turn before last word');
 console.log('PASS: nonzero span PER can complete on pause; incomplete page cannot; uncertain issues do not permanently block; late confirmed errors remain blocked.');
+
+take.lastMatch={index:3,clean:true};take.segmentEnd=4;take.quietMs=1500;assert(ctx.shouldFinalize(take),'flush a buffered final word after a long pause');
+learning.pending.clear();learning.withdrawn.clear();learning.cursor=4;take.session={state:'active',async end(){},dispose(){}};
+await ctx.advance(take);assert.deepEqual(pageCalls,[3],'flush must not turn a genuinely unfinished page');
+console.log('PASS: flush near page end without inventing a final word.');

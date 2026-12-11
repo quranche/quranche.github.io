@@ -216,7 +216,8 @@
     return !!t.lastMatch && t.lastMatch.index===t.segmentEnd && learning.cursor>=t.segmentEnd+1 && learning.words.length>0;
   }
   function shouldFinalize(t){
-    if(!completion(t)||t.reachedEndAt==null)return false;
+    if(!completion(t))return !!t.lastMatch && t.lastMatch.index===t.segmentEnd-1 && t.quietMs>=1500;
+    if(t.reachedEndAt==null)return false;
     // Flush the actual model at a short pause, or after a bounded continuation at the last matched word.
     // The span PER is NOT an individual word score. Checker events decide whether a page is blocked.
     return (t.quietMs>=450 && t.audioMs-t.reachedEndAt>=250)||t.audioMs-t.reachedEndAt>=1200;
@@ -229,7 +230,7 @@
     t.quietMs=Math.sqrt(sum/samples.length)<0.012?t.quietMs+ms:0;
   }
   async function advance(t){
-    if(take!==t||t.stopping||state.activeView!=="learning"||!completion(t))return;
+    if(take!==t||t.stopping||state.activeView!=="learning"||(!completion(t)&&!shouldFinalize(t)))return;
     const next=t.segmentEnd+1;
     await finishSegment(t);
     if(take!==t||t.stopping||state.activeView!=="learning")return;
@@ -238,6 +239,8 @@
       const index=learning.words.findIndex(w=>learning.pending.has(w.key)||learning.withdrawn.has(w.key));
       beginSegment(t,Math.max(0,index));lesson.Status.textContent="Повторите отмеченное место";setLearningChrome(true);return;
     }
+    // A buffered final word may appear only in end(). Without it, stay on the page.
+    if(!completion(t)){beginSegment(t,Math.min(learning.cursor,t.segmentEnd));lesson.Status.textContent="Повторите последние слова";setLearningChrome(true);return;}
     if(next<learning.words.length){beginSegment(t,next);return;}
     if(learning.page>=MAX_QURAN_PAGE){
       t.finished=true;learning.reading=null;refreshLearning();lesson.Status.textContent="Коран прочитан · нажмите «Стоп»";setLearningChrome(true);return;
