@@ -2272,3 +2272,10 @@ body.learning-mode .topbar { display: none !important; }
 .tilawa-pronunciation { display:flex; gap:7px; justify-content:center; align-items:center; font-size:12px; color:var(--muted); }
 #tilawaInstallProgress { accent-color:var(--reader-gold); }
 body.learning-mode.tilawa-not-installed .learning-view { visibility:hidden; }
+
+/* Memorization feedback: red hides an outstanding word; green follows the current word without reflow. */
+#learningPage .learning-current-error { background:rgba(202,77,92,.18); text-decoration-color:rgba(202,77,92,.75); }
+#learningPage .learning-reading { outline:2px solid #26944f; outline-offset:3px; border-radius:.18em; }
+#learningPage .learning-hidden-word.learning-reading { background:rgba(38,148,79,.07); }
+#learningPage .learning-hidden-word.learning-current-error { background:rgba(202,77,92,.18); }
+#learningPage .learning-hidden-word,#learningPage .learning-hidden-word * { color:transparent !important; text-shadow:none !important; }

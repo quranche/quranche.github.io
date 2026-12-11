@@ -110,29 +110,71 @@
   });
   back.addEventListener("click",()=>{cancelled=true;setActiveView("reader");});
   dialog.addEventListener("cancel",e=>{e.preventDefault();cancelled=true;setActiveView("reader");});
+  // An error and the reading position are independent: advancing the cursor must never reveal an outstanding mistake.
   function onEvent(t,e){
     if(take!==t||t.generation!==learning.generation||state.activeView!=="learning")return;
     if(e.type==="checker"){
       const k=keyOf(e.location);
-      if(!t.index.has(k))return;
-      if(e.state==="suspected"||e.state==="uncertain"||e.state==="confirmed")t.blocked.add(k);
-      if(e.state!=="confirmed")return;
-      if(!learning.errors.has(k)){try{navigator.vibrate?.(45);}catch{}}
-      learning.errors.add(k);learning.history.add(k);
-      const i=t.index.get(k);learning.words[i].hint=true;
-      storeLearningHistory();refreshLearning();
-    }
-    if(e.type==="position"&&e.state==="locked"&&!e.hold&&!e.spanHold){
-      const o=e.observed?.[0];if(!o||o.prefix||o.confidence<0.7)return;
-      const i=t.index.get(keyOf(o.word));if(i===undefined)return;
-      learning.cursor=Math.max(learning.cursor,i+1);
-      // Clear old marks only on explicit strong, zero-error evidence, not on inferred progress.
-      if(o.confidence>=0.85&&o.per===0){
-        const lo=t.index.get(keyOf(o.span?.start)),hi=t.index.get(keyOf(o.span?.end));
-        if(lo!==undefined&&hi!==undefined&&lo<=hi)for(let k=lo;k<=hi;k++)t.correct.add(learning.words[k].key);
+      if(!t.index.has(k)||typeof e.id!=="string")return;
+      const i=t.index.get(k);
+      const old=t.issues.get(e.id);
+      if(old && ["confirmed","resolved","uncertain"].includes(old.state))return;
+      t.issues.set(e.id,{key:k,state:e.state,time:e.timeMs,due:!!e.due});
+      if(e.state==="suspected"||e.state==="confirmed"){
+        t.blocked.add(k);t.correct.delete(k);
+        learning.pending.add(k);learning.words[i].hint=false;
+        t.errorTime.set(k,e.timeMs);
+        if(e.due)learning.due.add(k);
+      }
+      if(e.state==="confirmed"){
+        learning.due.delete(k);
+        if(!t.countedMistakes.has(e.id)){
+          t.countedMistakes.add(e.id);learning.errorCount++;
+          learning.errors.add(k);learning.history.add(k);
+          try{navigator.vibrate?.(45);}catch{}
+          storeLearningHistory();
+        }
+      } else if(e.state==="resolved"||e.state==="uncertain"){
+        const other=[...t.issues.values()].some(x=>x.key===k&&(x.state==="suspected"||x.state==="confirmed"));
+        if(!other){
+          learning.due.delete(k);
+          // A resolved issue is withdrawn by the engine. Uncertain audio isn't proof of a correct word.
+          if(e.state==="resolved"&&!learning.errors.has(k)){
+            learning.pending.delete(k);t.blocked.delete(k);t.errorTime.delete(k);
+          }
+        }
       }
       refreshLearning();
+      return;
     }
+    if(e.type!=="position")return;
+    const o=e.observed?.[0];
+    const expected=keyOf(e.expected);
+    if(e.state!=="locked"||e.hold||e.spanHold||!o||o.prefix||o.confidence<0.7){
+      if(t.index.has(expected))learning.reading=expected;
+      refreshLearning();return;
+    }
+    const k=keyOf(o.word), i=t.index.get(k);
+    if(i===undefined)return;
+    learning.reading=k;
+    learning.cursor=Math.max(learning.cursor,i+1);
+    // Exact fresh evidence of the word itself, not a cursor jump or a later word, can clear a blocked word.
+    const lo=t.index.get(keyOf(o.span?.start)), hi=t.index.get(keyOf(o.span?.end));
+    const exact=o.confidence>=0.85&&o.per===0&&lo!==undefined&&hi!==undefined&&lo<=i&&i<=hi;
+    if(exact){
+      if(learning.pending.has(k)&&e.timeMs>(t.errorTime.get(k)??-1)){
+        const activeIssue=[...t.issues.values()].some(x=>x.key===k&&x.state==="suspected");
+        if(!activeIssue){
+          learning.pending.delete(k);learning.due.delete(k);t.blocked.delete(k);t.errorTime.delete(k);
+          if(!learning.errors.has(k)){learning.history.delete(k);learning.prior.delete(k);storeLearningHistory();}
+        }
+      }
+      for(let n=lo;n<=Math.min(hi,i);n++){
+        const key=learning.words[n].key;
+        if(!learning.pending.has(key)&&!t.blocked.has(key))t.correct.add(key);
+      }
+    }
+    refreshLearning();
   }
   async function stop(){
     const t=take;if(!t)return;
@@ -146,7 +188,7 @@
             for(const k of t.correct)if(!t.blocked.has(k)&&!learning.errors.has(k)){learning.history.delete(k);learning.prior.delete(k);}
             storeLearningHistory();
           }
-          t.unsubscribe?.();t.session.dispose();take=null;refreshLearning();refresh();
+          t.unsubscribe?.();t.session.dispose();take=null;learning.reading=null;learning.due.clear();refreshLearning();refresh();
           if(state.activeView==="learning")lesson.Status.textContent=t.failed?"Распознавание прервано.":"Чтение остановлено";
         }
       }
@@ -156,18 +198,20 @@
   mic.addEventListener("click",()=>{
     if(take){stop();return;}
     if(!engine||!installed||!learning.words.length)return;
-    if(learning.cursor>=learning.words.length){resetLearningPass();}
+    if(learning.cursor>=learning.words.length&&!learning.pending.size){resetLearningPass();}
     let prepared,session,t;
     try{
       // Open the microphone synchronously inside the user gesture (Safari).
       prepared=sdk.prepareMicrophone();
-      const start=Math.min(learning.cursor,learning.words.length-1);
+      const pendingIndex=learning.words.findIndex(w=>learning.pending.has(w.key));
+      const start=pendingIndex>=0?pendingIndex:Math.min(learning.cursor,learning.words.length-1);
       const [surah,ayah]=learning.words[start].key.split(":").map(Number);
       let from=start;while(from>0&&learning.words[from-1].key.startsWith(surah+":"+ayah+":"))from--;
       let end=start;while(end+1<learning.words.length&&learning.words[end+1].key.startsWith(surah+":"))end++;
       const toAyah=Number(learning.words[end].key.split(":")[1]);
-      session=engine.startMemorization({surah,fromAyah:ayah,toAyah},{confirm:{after:"next-word"},minConfidence:0.75,pronunciation:pronunciation.checked});
-      t={prepared,session,generation:learning.generation,index:new Map(learning.words.slice(from,end+1).map((w,i)=>[w.key,from+i])),blocked:new Set(),correct:new Set(),microphone:null,failed:false};
+      session=engine.startMemorization({surah,fromAyah:ayah,toAyah},{confirm:{after:"delay",ms:900},minConfidence:0.6,pronunciation:pronunciation.checked});
+      t={prepared,session,generation:learning.generation,index:new Map(learning.words.slice(from,end+1).map((w,i)=>[w.key,from+i])),blocked:new Set(learning.pending),correct:new Set(),issues:new Map(),errorTime:new Map(),countedMistakes:new Set(),microphone:null,failed:false};
+      learning.revealed=false;learning.words.forEach(w=>{w.hint=false;});learning.reading=learning.words[start].key;
       take=t;t.unsubscribe=session.subscribe(e=>onEvent(t,e));refreshLearning();refresh();
       lesson.Status.textContent="Подключение микрофона…";
       engine.listen(session,{prepared,onError:()=>{t.failed=true;stop();}}).then(async m=>{

@@ -1,5 +1,5 @@
 const CHECHEN_TRANSLATION_ID = 106;
-const CURRENT_APP_VERSION = "2026.12.11.34";
+const CURRENT_APP_VERSION = "2026.12.11.35";
 const LAST_SEEN_VERSION_KEY = "quran-chechen-last-seen-version";
 const ACCEPTED_UPDATE_KEY = "quran-chechen-accepted-update-v2";
 const BASMALA = "بِسْمِ ٱللَّهِ ٱلرَّحْمَـٰنِ ٱلرَّحِيمِ";
@@ -896,7 +896,7 @@ function setActiveView(view) {
 // Separate learning page and local word-level self-check history.
 const LEARNING_HISTORY_KEY = "quranche-learning-errors-v1";
 const LEARNING_PAGE_KEY = "quranche-learning-page-v1";
-const learning = { page: 0, chapter: 1, generation: 0, words: [], cursor: 0, errors: new Set(), prior: new Set(), revealed: false, hints: true, history: new Set() };
+const learning = { page: 0, chapter: 1, generation: 0, words: [], cursor: 0, errors: new Set(), errorCount: 0, pending: new Set(), due: new Set(), reading: null, prior: new Set(), revealed: false, hints: true, history: new Set() };
 try {
   const saved = JSON.parse(localStorage.getItem(LEARNING_HISTORY_KEY) || "[]");
   if (Array.isArray(saved)) learning.history = new Set(saved.filter(key => typeof key === "string" && /^\d+:\d+:\d+$/.test(key)));
@@ -908,17 +908,21 @@ function storeLearningHistory() {
 }
 function refreshLearning() {
   for (const [index, word] of learning.words.entries()) {
-    const visible = learning.revealed || index < learning.cursor || word.hint;
+    const pending = learning.pending.has(word.key);
+    const visible = !pending && (learning.revealed || index < learning.cursor || word.hint);
     word.node.classList.toggle("learning-hidden-word", !visible);
     word.node.classList.toggle("learning-prior-error", learning.hints && learning.prior.has(word.key) && !visible);
-    word.node.classList.toggle("learning-current-error", learning.errors.has(word.key) && visible);
+    word.node.classList.toggle("learning-current-error", pending && (learning.errors.has(word.key) || learning.due.has(word.key)));
+    word.node.classList.toggle("learning-reading", learning.reading === word.key);
     word.node.setAttribute("aria-hidden", String(!visible));
   }
-  lesson.Errors.textContent = "Ошибки: " + learning.errors.size;
-  lesson.Progress.textContent = "Проверено: " + learning.cursor + " / " + learning.words.length;
+  lesson.Errors.textContent = "Ошибки: " + learning.errorCount + (learning.due.size ? " · проверка: " + learning.due.size : "");
+  const verified = learning.words.slice(0, learning.cursor).filter(w => !learning.pending.has(w.key)).length;
+  lesson.Progress.textContent = "Проверено: " + verified + " / " + learning.words.length;
   lesson.Reveal.setAttribute("aria-pressed", String(learning.revealed));
+  lesson.Reveal.disabled = !!window.quranTilawa?.active();
   lesson.Hints.setAttribute("aria-pressed", String(learning.hints));
-  lesson.Correct.disabled = lesson.Mark.disabled = learning.cursor >= learning.words.length || !!window.quranTilawa?.active();
+  lesson.Correct.disabled = lesson.Mark.disabled = (learning.cursor >= learning.words.length && !learning.pending.size) || !!window.quranTilawa?.active();
   lesson.Previous.disabled = learning.page <= 1;
   lesson.Next.disabled = !learning.page || learning.page >= MAX_QURAN_PAGE;
 }
@@ -926,6 +930,10 @@ function resetLearningPass() {
   window.quranTilawa?.stop();
   learning.cursor = 0;
   learning.errors = new Set();
+  learning.errorCount = 0;
+  learning.pending = new Set();
+  learning.due = new Set();
+  learning.reading = null;
   learning.prior = new Set(learning.history);
   learning.revealed = false;
   learning.words.forEach(word => { word.hint = false; });
@@ -933,15 +941,18 @@ function resetLearningPass() {
 }
 function assessLearningWord(correct) {
   if (window.quranTilawa?.active()) return;
-  const word = learning.words[learning.cursor];
+  const blockedIndex = learning.words.findIndex(w => learning.pending.has(w.key));
+  const index = blockedIndex >= 0 ? blockedIndex : learning.cursor;
+  const word = learning.words[index];
   if (!word) return;
-  if (correct) learning.history.delete(word.key);
+  if (correct) { learning.pending.delete(word.key); learning.due.delete(word.key); if (!learning.errors.has(word.key)) { learning.history.delete(word.key); learning.prior.delete(word.key); } }
   else {
+    learning.errorCount++;
     learning.errors.add(word.key);
     learning.history.add(word.key);
     try { if (typeof navigator.vibrate === "function") navigator.vibrate(45); } catch {}
   }
-  learning.cursor++;
+  learning.cursor = Math.max(learning.cursor, index + 1);
   storeLearningHistory();
   refreshLearning();
 }
@@ -962,7 +973,7 @@ function createLearningWords(page, verses) {
         renderQuranSourceText(node, token);
         const word = { key: verse.verse_key + ":" + (++wordNumber), node, hint: false };
         result.push(word);
-        node.addEventListener("click", () => { word.hint = !word.hint; refreshLearning(); });
+        node.addEventListener("click", () => { if (window.quranTilawa?.active() || learning.pending.has(word.key)) return; word.hint = !word.hint; refreshLearning(); });
         fragment.append(node);
       }
       cursor = match.index + token.length;
@@ -1030,7 +1041,7 @@ lesson.Menu.addEventListener("click", () => {
   if (!lesson.Surahs.open) lesson.Surahs.showModal();
 });
 lesson.MenuClose.addEventListener("click", () => lesson.Surahs.close());
-lesson.Reveal.addEventListener("click", () => { learning.revealed = !learning.revealed; refreshLearning(); });
+lesson.Reveal.addEventListener("click", () => { if (window.quranTilawa?.active()) return; learning.revealed = !learning.revealed; refreshLearning(); });
 lesson.Correct.addEventListener("click", () => assessLearningWord(true));
 lesson.Mark.addEventListener("click", () => assessLearningWord(false));
 lesson.Hints.addEventListener("click", () => { learning.hints = !learning.hints; refreshLearning(); });
