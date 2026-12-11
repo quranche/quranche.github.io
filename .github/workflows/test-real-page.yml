@@ -16,6 +16,7 @@ jobs:
           node-version: '22'
       - run: npm install --no-save --ignore-scripts playwright@1.58.2
       - run: npx --no-install playwright install --with-deps chromium
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
       - name: Prepare real studio recitation of full page 2
         run: |
           mkdir -p /tmp/quranche-audio
