@@ -1,5 +1,5 @@
 const CHECHEN_TRANSLATION_ID = 106;
-const CURRENT_APP_VERSION = "2026.12.11.35";
+const CURRENT_APP_VERSION = "2026.12.11.36";
 const LAST_SEEN_VERSION_KEY = "quran-chechen-last-seen-version";
 const ACCEPTED_UPDATE_KEY = "quran-chechen-accepted-update-v2";
 const BASMALA = "بِسْمِ ٱللَّهِ ٱلرَّحْمَـٰنِ ٱلرَّحِيمِ";
@@ -352,7 +352,7 @@ function prefetchAdjacentPages(pageNumber) {
   });
 }
 
-function renderChapterList(query = "", list = elements.list, activeChapter = state.activeChapter, navigate = navigateToChapter) {
+function renderChapterList(query = "", list = elements.list, activeChapter = state.activeView === "learning" ? learning.chapter : state.activeChapter, navigate = state.activeView === "learning" ? selectLearningSurah : navigateToChapter) {
   const normalized = query.trim().toLocaleLowerCase("ru");
   const filtered = state.chapters.filter((chapter) => {
     return String(chapter.id).includes(normalized) || chapter.name_arabic.includes(normalized);
@@ -581,7 +581,7 @@ function fitMushafText(text) {
     && text.scrollWidth <= text.clientWidth + 1;
   if (fits()) return;
 
-  let low = Math.min(20, maximum);
+  let low = Math.min(text.closest("#learningPage") ? 12 : 20, maximum);
   let high = maximum;
   let fitted = low;
   for (let step = 0; step < 9; step += 1) {
@@ -755,7 +755,7 @@ function turnPage(direction) {
 function updateReaderViewport() {
   const viewport = document.querySelector('meta[name="viewport"]');
   const base = "width=device-width, initial-scale=1.0, viewport-fit=cover";
-  const fullPage = state.readingMode === "arabic" && state.activeView === "reader";
+  const fullPage = state.activeView === "learning" || (state.readingMode === "arabic" && state.activeView === "reader");
   document.documentElement.classList.toggle("quran-full-page", fullPage);
   if (fullPage && "scrollRestoration" in history) history.scrollRestoration = "manual";
   if (viewport) {
@@ -827,7 +827,7 @@ document.addEventListener("visibilitychange", () => { if (document.visibilitySta
 let translationReturnPosition = null;
 function setActiveView(view) {
   const previousView = state.activeView;
-  if (previousView === "learning" && view !== "learning") { if (lesson.Surahs.open) lesson.Surahs.close(); window.quranTilawa?.leave(); }
+  if (previousView === "learning" && view !== "learning") { closeMenu(); window.quranTilawa?.leave(); setLearningChrome(true); }
   if (previousView === "reader" && view !== "reader" && state.readingMode === "translation") {
     saveTranslationPosition();
     translationReturnPosition = { chapter: state.activeChapter, top: window.scrollY, reader: elements.reader.scrollTop, verses: elements.verses.scrollTop };
@@ -835,6 +835,7 @@ function setActiveView(view) {
   setTranslationChrome(true);
   clearMushafSelection();
   state.activeView = view;
+  if (previousView === "learning" || view === "learning") renderChapterList();
   updateReaderViewport();
   closeFootnote();
   const libraryView = view === "notes" || view === "bookmarks" || view === "learning";
@@ -863,6 +864,7 @@ function setActiveView(view) {
   } else if (view === "learning") {
     if (state.readingMode === "arabic") setMushafChrome(true, { autoHide: false });
     closeMenu();
+    setLearningChrome(true);
     document.title = "|аморан раж";
     window.scrollTo({ top: 0, behavior: "instant" });
     if (window.quranTilawa) window.quranTilawa.enter(); else prepareLearning();
@@ -901,7 +903,7 @@ try {
   const saved = JSON.parse(localStorage.getItem(LEARNING_HISTORY_KEY) || "[]");
   if (Array.isArray(saved)) learning.history = new Set(saved.filter(key => typeof key === "string" && /^\d+:\d+:\d+$/.test(key)));
 } catch {}
-const lesson = Object.fromEntries(["Menu","MenuClose","Surahs","SurahList","Page","Status","Errors","Progress","Previous","Next","Reveal","Correct","Mark","Hints","Reset"].map(key => [key, document.getElementById("learning" + key)]));
+const lesson = Object.fromEntries(["Menu","Page","Status","Errors","Progress","Previous","Next","Reveal","Hints","Reset"].map(key => [key, document.getElementById("learning" + key)]));
 function storeLearningHistory() {
   try { localStorage.setItem(LEARNING_HISTORY_KEY, JSON.stringify([...learning.history])); }
   catch { lesson.Status.textContent = "Не удалось сохранить историю ошибок на устройстве."; }
@@ -922,7 +924,6 @@ function refreshLearning() {
   lesson.Reveal.setAttribute("aria-pressed", String(learning.revealed));
   lesson.Reveal.disabled = !!window.quranTilawa?.active();
   lesson.Hints.setAttribute("aria-pressed", String(learning.hints));
-  lesson.Correct.disabled = lesson.Mark.disabled = (learning.cursor >= learning.words.length && !learning.pending.size) || !!window.quranTilawa?.active();
   lesson.Previous.disabled = learning.page <= 1;
   lesson.Next.disabled = !learning.page || learning.page >= MAX_QURAN_PAGE;
 }
@@ -937,23 +938,6 @@ function resetLearningPass() {
   learning.prior = new Set(learning.history);
   learning.revealed = false;
   learning.words.forEach(word => { word.hint = false; });
-  refreshLearning();
-}
-function assessLearningWord(correct) {
-  if (window.quranTilawa?.active()) return;
-  const blockedIndex = learning.words.findIndex(w => learning.pending.has(w.key));
-  const index = blockedIndex >= 0 ? blockedIndex : learning.cursor;
-  const word = learning.words[index];
-  if (!word) return;
-  if (correct) { learning.pending.delete(word.key); learning.due.delete(word.key); if (!learning.errors.has(word.key)) { learning.history.delete(word.key); learning.prior.delete(word.key); } }
-  else {
-    learning.errorCount++;
-    learning.errors.add(word.key);
-    learning.history.add(word.key);
-    try { if (typeof navigator.vibrate === "function") navigator.vibrate(45); } catch {}
-  }
-  learning.cursor = Math.max(learning.cursor, index + 1);
-  storeLearningHistory();
   refreshLearning();
 }
 function createLearningWords(page, verses) {
@@ -973,7 +957,6 @@ function createLearningWords(page, verses) {
         renderQuranSourceText(node, token);
         const word = { key: verse.verse_key + ":" + (++wordNumber), node, hint: false };
         result.push(word);
-        node.addEventListener("click", () => { if (window.quranTilawa?.active() || learning.pending.has(word.key)) return; word.hint = !word.hint; refreshLearning(); });
         fragment.append(node);
       }
       cursor = match.index + token.length;
@@ -999,6 +982,7 @@ async function loadLearningPage(number) {
     learning.words = words;
     learning.page = number;
     learning.chapter = verseChapterId(verses[0]);
+    if(state.activeView === "learning") renderChapterList();
     lesson.Page.replaceChildren(page);
     resetLearningPass();
     try { localStorage.setItem(LEARNING_PAGE_KEY, String(number)); } catch {}
@@ -1023,7 +1007,8 @@ function prepareLearning() {
   }
 }
 async function selectLearningSurah(chapterId) {
-  lesson.Surahs.close();
+  closeMenu();
+  setLearningChrome(false);
   const generation = ++learning.generation;
   lesson.Status.textContent = "Загрузка суры…";
   try {
@@ -1036,25 +1021,38 @@ async function selectLearningSurah(chapterId) {
     if (generation === learning.generation) lesson.Status.textContent = "Не удалось открыть суру.";
   }
 }
+function setLearningChrome(visible) {
+  document.body.classList.toggle("learning-chrome-hidden", !visible);
+  for(const node of [document.querySelector(".learning-toolbar"),document.querySelector(".learning-panel"),document.querySelector(".bottom-nav")]) {
+    if(node) node.inert = !visible && state.activeView === "learning";
+  }
+}
 lesson.Menu.addEventListener("click", () => {
-  renderChapterList("", lesson.SurahList, learning.chapter, selectLearningSurah);
-  if (!lesson.Surahs.open) lesson.Surahs.showModal();
+  renderChapterList();
+  openMenu();
+  const active=elements.list.querySelector(".surah-link.active");
+  active?.scrollIntoView({block:"nearest"});
 });
-lesson.MenuClose.addEventListener("click", () => lesson.Surahs.close());
 lesson.Reveal.addEventListener("click", () => { if (window.quranTilawa?.active()) return; learning.revealed = !learning.revealed; refreshLearning(); });
-lesson.Correct.addEventListener("click", () => assessLearningWord(true));
-lesson.Mark.addEventListener("click", () => assessLearningWord(false));
 lesson.Hints.addEventListener("click", () => { learning.hints = !learning.hints; refreshLearning(); });
 lesson.Reset.addEventListener("click", resetLearningPass);
-lesson.Previous.addEventListener("click", () => loadLearningPage(learning.page - 1));
-lesson.Next.addEventListener("click", () => loadLearningPage(learning.page + 1));
-let learningTouch = null;
+lesson.Previous.addEventListener("click", () => {setLearningChrome(false);loadLearningPage(learning.page - 1);});
+lesson.Next.addEventListener("click", () => {setLearningChrome(false);loadLearningPage(learning.page + 1);});
+let learningTouch = null, suppressLearningClick = 0;
+lesson.Page.addEventListener("click", () => {
+  if(state.activeView !== "learning" || performance.now() < suppressLearningClick) return;
+  setLearningChrome(document.body.classList.contains("learning-chrome-hidden"));
+});
 lesson.Page.addEventListener("touchstart", event => { const t = event.touches[0]; learningTouch = t && {x:t.clientX,y:t.clientY}; }, {passive:true});
 lesson.Page.addEventListener("touchend", event => {
   const t = event.changedTouches[0], start = learningTouch; learningTouch = null;
   if (!t || !start) return;
   const dx = t.clientX-start.x, dy = t.clientY-start.y;
-  if (Math.abs(dx)>65 && Math.abs(dx)>Math.abs(dy)*1.5) loadLearningPage(learning.page + (dx>0?1:-1));
+  if (Math.max(Math.abs(dx),Math.abs(dy)) > 25) {
+    suppressLearningClick = performance.now() + 400;
+    setLearningChrome(false);
+    if(Math.abs(dx)>55 && Math.abs(dx)>Math.abs(dy)*1.25) loadLearningPage(learning.page + (dx>0?1:-1));
+  }
 }, {passive:true});
 lesson.Page.addEventListener("touchcancel", () => { learningTouch = null; });
 window.addEventListener("resize", () => { if (state.activeView === "learning") { const text = lesson.Page.querySelector(".mushaf-page-text"); if (text) fitMushafText(text); } });

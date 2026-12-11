@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 const app=fs.readFileSync('app.js','utf8'), ai=fs.readFileSync('tilawa-learning.js','utf8');
 const read=(s,start,end)=>s.slice(s.indexOf(start),s.indexOf(end,s.indexOf(start)));
 const button=()=>({textContent:'',disabled:false,setAttribute(){}});
-const lesson=Object.fromEntries(['Errors','Progress','Reveal','Hints','Correct','Mark','Previous','Next'].map(k=>[k,button()]));
+const lesson=Object.fromEntries(['Errors','Progress','Reveal','Hints','Previous','Next','Status'].map(k=>[k,button()]));
 const words=Array.from({length:5},(_,i)=>{const classes=new Set();return {key:'2:1:'+(i+1),hint:false,classes,node:{classList:{toggle:(k,on)=>on?classes.add(k):classes.delete(k)},setAttribute(){}}};});
 const learning={words,cursor:0,errors:new Set(),errorCount:0,pending:new Set(),due:new Set(),reading:null,prior:new Set(),history:new Set(),hints:true,revealed:false,generation:1,page:2};
 let saves=0,vibrations=0;
@@ -26,3 +26,16 @@ err('suspected','m2',4,800,true);assert(hidden(3));assert(learning.due.has(words
 err('suspected','m3',5,1000);err('uncertain','m3',5,1100);assert(hidden(4));assert.equal(learning.errorCount,1);pos(5,1200);assert(!hidden(4));assert(!learning.pending.size);
 assert(saves>=1);
 console.log('PASS: word hidden during suspicion and confirmed mistake; duplicate event ignored; later words cannot reveal it; inaccurate repetition remains hidden; exact correction reveals it; green position follows; due/resolved/uncertain are not counted as confirmed.');
+
+for(const [kind,id,word] of [['wrong_word','wrong',1],['short_vowel','vowel',3],['consonant_qaf_kaf','letter',5],['missing_shadda','shadda',4]]){
+ const before=learning.errorCount;
+ ctx.onEvent(take,{type:'checker',state:'confirmed',id,timeMs:2000,location:ref(word),errorClass:kind});
+ assert.equal(learning.errorCount,before+1,kind+' counted');
+ assert(hidden(word-1),kind+' remains hidden');
+ assert(learning.history.has(words[word-1].key));
+}
+assert(ai.includes('pronunciation:true'),'Pronunciation checks always on');
+assert(!ai.includes('pronunciation.checked'),'No disabled-by-default setting');
+assert(app.includes('setLearningChrome(false)'));
+assert(app.includes('state.activeView === "learning" ? selectLearningSurah : navigateToChapter'));
+console.log('PASS: confirmed wrong word, short vowel, consonant substitution and shadda events count and stay hidden; pronunciation always enabled; shared surah drawer wired.');

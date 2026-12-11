@@ -2279,3 +2279,33 @@ body.learning-mode.tilawa-not-installed .learning-view { visibility:hidden; }
 #learningPage .learning-hidden-word.learning-reading { background:rgba(38,148,79,.07); }
 #learningPage .learning-hidden-word.learning-current-error { background:rgba(202,77,92,.18); }
 #learningPage .learning-hidden-word,#learningPage .learning-hidden-word * { color:transparent !important; text-shadow:none !important; }
+
+/* Learning: fixed full-page canvas; controls float over it and never reflow the Quran. */
+body.learning-mode,body.arabic-reading-mode.learning-mode { margin:0; padding:0; height:100dvh; overflow:hidden; overscroll-behavior:none; }
+body.learning-mode .app-shell,body.learning-mode .workspace { display:block; min-height:0; height:100dvh; padding:0; margin:0; max-width:none; overflow:hidden; }
+body.learning-mode .learning-view { position:fixed; inset:0; height:100dvh; width:100%; max-width:none; padding:0; margin:0; overflow:hidden; }
+body.learning-mode #learningPage { position:absolute; inset:0; touch-action:none; user-select:none; -webkit-user-select:none; }
+body.learning-mode #learningPage .mushaf-page { height:100dvh; width:100%; min-height:0; max-width:940px; padding: max(22px,calc(env(safe-area-inset-top) + 10px)) clamp(16px,5vw,56px) max(16px,calc(env(safe-area-inset-bottom) + 8px)); gap:clamp(8px,2vh,20px); overflow:hidden; }
+body.learning-mode #learningPage .mushaf-page-text { align-self:stretch; min-height:0; max-height:100%; overflow:hidden; display:block; align-content:center; }
+body.learning-mode .learning-toolbar { position:fixed; top:max(8px,env(safe-area-inset-top)); left:50%; transform:translateX(-50%); width:min(520px,calc(100% - 24px)); z-index:75; padding:6px; border-radius:20px; background:var(--surface); border:1px solid var(--line); transition:opacity .18s ease,visibility .18s; }
+body.learning-mode .learning-toolbar button { width:42px;height:42px; }
+body.learning-mode .learning-panel { position:fixed; z-index:74; left:50%; transform:translateX(-50%); bottom:calc(max(10px,env(safe-area-inset-bottom)) + 70px); margin:0; width:min(480px,calc(100% - 24px)); max-width:none; padding:8px 12px; border:1px solid var(--line); border-radius:22px; background:var(--surface); box-shadow:0 6px 25px rgba(0,0,0,.12); transition:opacity .18s ease,visibility .18s; }
+body.learning-mode .learning-buttons { display:grid; grid-template-columns:repeat(2,minmax(36px,1fr)) minmax(68px,1.5fr) repeat(2,minmax(36px,1fr)); gap:6px; margin:4px 0; justify-items:center; }
+body.learning-mode .learning-buttons button { margin:0; width:42px;height:42px;min-width:36px;min-height:42px; font-size:20px; }
+body.learning-mode .learning-buttons .learning-mic { width:100%;height:48px;display:flex;align-items:center;justify-content:center;gap:4px;border-radius:16px;background:var(--reader-gold);color:#171717;font-size:12px;line-height:1;font-weight:650; }
+body.learning-mode .learning-buttons .learning-mic[aria-pressed="true"] { background:#934452;color:white;border-color:#934452; }
+body.learning-mode .learning-mic svg { width:19px;height:19px;flex-shrink:0; }
+body.learning-mode .learning-stats { margin:2px 0 6px; }
+body.learning-mode #learningStatus { margin:5px 0 0; min-height:14px; font-size:11px; }
+body.learning-mode .bottom-nav { z-index:76; opacity:1;visibility:visible;pointer-events:auto;transform:translateX(-50%);transition:opacity .18s ease,visibility .18s; }
+body.learning-mode.learning-chrome-hidden .bottom-nav,body.learning-mode.learning-chrome-hidden .learning-toolbar,body.learning-mode.learning-chrome-hidden .learning-panel { opacity:0;visibility:hidden;pointer-events:none; }
+body.learning-mode.library-mode .sidebar { display:flex; position:fixed; z-index:92; inset:0 auto 0 0; width:min(360px,90vw); height:100dvh; min-height:0; padding:max(24px,env(safe-area-inset-top)) 18px max(24px,calc(env(safe-area-inset-bottom) + 12px)); background:var(--bg); transform:translateX(-105%); visibility:hidden; transition:transform .25s ease,visibility .25s; box-shadow:24px 0 60px rgba(0,0,0,.2); }
+body.learning-mode.library-mode.menu-open .sidebar { transform:translateX(0);visibility:visible; }
+body.learning-mode .sidebar-close { display:block; }
+body.learning-mode .sidebar .surah-list { display:flex;flex-direction:column;flex:1 1 0;min-height:0;overflow-y:auto; }
+body.learning-mode .sidebar .surah-link { flex-shrink:0; }
+body.learning-mode #offlineOpen { display:none; }
+body.learning-mode .scrim { display:block;position:fixed;z-index:91;inset:0;width:100%;height:100%;border:0;background:rgba(0,0,0,.6);opacity:0;visibility:hidden;pointer-events:none;transition:opacity .25s,visibility .25s; }
+body.learning-mode.menu-open .scrim { opacity:1;visibility:visible;pointer-events:auto; }
+@media (orientation:landscape) {body.learning-mode #learningPage .mushaf-page-text { overflow:auto; }body.learning-mode #learningPage { touch-action:pan-y; }body.learning-mode .learning-panel { bottom:calc(max(8px,env(safe-area-inset-bottom)) + 64px); }}
+@media (prefers-reduced-motion:reduce) {body.learning-mode .learning-toolbar,body.learning-mode .learning-panel,body.learning-mode .bottom-nav,body.learning-mode .sidebar {transition:none;}}

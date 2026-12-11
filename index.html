@@ -16,7 +16,7 @@
     <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
     <link rel="preload" href="./fonts/UthmanicHafs1Ver18-display.woff2" as="font" type="font/woff2" crossorigin />
     <link rel="preload" href="./fonts/AmiriQuran-Regular.ttf" as="font" type="font/ttf" crossorigin />
-    <link rel="stylesheet" href="./styles.css?v=20261211-35" />
+    <link rel="stylesheet" href="./styles.css?v=20261211-36" />
   </head>
   <body>
     <div class="app-shell">
@@ -102,20 +102,16 @@
             <button type="button" id="learningReset" aria-label="Начать страницу заново" title="Начать заново">↻</button>
           </div>
           <section id="learningPage" aria-label="Страница для заучивания"></section>
-          <div class="learning-panel">
-            <p id="learningStatus" role="status" aria-live="polite">Ручная проверка · без распознавания голоса</p>
-            <button type="button" class="learning-mic" id="tilawaMic" disabled aria-pressed="false">Начать чтение</button>
-            <label class="tilawa-pronunciation"><input type="checkbox" id="tilawaPronunciation"> Проверка произношения (экспериментально)</label>
-            <div class="learning-stats"><span id="learningErrors">Ошибки: 0</span><span id="learningProgress">Проверено: 0 / 0</span></div>
+          <div class="learning-panel" aria-label="Управление чтением">
+            <div class="learning-stats"><span id="learningErrors">Ошибки: 0</span><span id="learningProgress">0 / 0</span></div>
             <div class="learning-buttons">
-              <button id="learningPrevious" type="button" title="Предыдущая страница" aria-label="Предыдущая страница">›</button>
-              <button id="learningReveal" type="button" aria-label="Открыть или скрыть страницу" title="Показать или скрыть"><svg viewBox="0 0 24 24"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/><path d="m3 3 18 18"/></svg></button>
-              <button id="learningCorrect" type="button" title="Следующее слово прочитано правильно" aria-label="Следующее слово прочитано правильно">✓</button>
-              <button id="learningMark" type="button" title="Отметить ошибку в следующем слове" aria-label="Отметить ошибку"><svg viewBox="0 0 24 24"><path d="m14 3 7 7-9 9-7-7 9-9ZM5 12l-2 8 8-2"/></svg></button>
-              <button id="learningHints" type="button" aria-pressed="true" title="Показывать прошлые ошибки" aria-label="Показывать прошлые ошибки"><svg viewBox="0 0 24 24"><path d="M12 3 3 12l9 9 9-9-9-9Z"/><circle cx="12" cy="12" r="2"/></svg></button>
-              <button id="learningNext" type="button" title="Следующая страница" aria-label="Следующая страница">‹</button>
+              <button id="learningPrevious" type="button" aria-label="Предыдущая страница" title="Предыдущая страница">›</button>
+              <button id="learningReveal" type="button" aria-label="Показать или скрыть страницу" title="Показать или скрыть"><svg viewBox="0 0 24 24"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/><path d="m3 3 18 18"/></svg></button>
+              <button type="button" class="learning-mic" id="tilawaMic" disabled aria-pressed="false" aria-label="Начать чтение"><svg viewBox="0 0 24 24"><rect x="9" y="2" width="6" height="13" rx="3"/><path d="M5 10v2a7 7 0 0 0 14 0v-2M12 19v3m-4 0h8"/></svg><span>Читать</span></button>
+              <button id="learningHints" type="button" aria-pressed="true" title="Показывать прошлые ошибки" aria-label="Показывать прошлые ошибки"><svg viewBox="0 0 24 24"><path d="m15 3 6 6-10 10-6-6L15 3ZM5 13l-2 8 8-2"/></svg></button>
+              <button id="learningNext" type="button" aria-label="Следующая страница" title="Следующая страница">‹</button>
             </div>
-            <small>✓ — верно · маркер — ошибка · касание слова — подсказка</small>
+            <p id="learningStatus" role="status" aria-live="polite">Подготовка обучения…</p>
           </div>
         </main>
 
@@ -178,10 +174,7 @@
         <p style="font-size:12px;color:var(--muted)">Держите приложение открытым при установке. Tilawa (tilawa.dev), модель CC BY 4.0, SDK MIT.</p>
       </div>
     </dialog>
-    <dialog id="learningSurahs" class="learning-surahs" aria-label="Сураташ">
-      <div class="sidebar-header"><div><p class="eyebrow">114 сур</p><h2>Сураташ</h2></div><button id="learningMenuClose" class="icon-button" type="button" aria-label="Закрыть">×</button></div>
-      <nav class="surah-list" id="learningSurahList"></nav>
-    </dialog>
+
     <template id="verseTemplate">
       <article class="verse-card">
         <div class="verse-toolbar">
@@ -284,8 +277,8 @@
         <p style="font-size:12px;color:var(--muted)">Держите приложение открытым во время загрузки. Удаление загрузки не затрагивает заметки и закладки.</p>
       </div>
     </dialog>
-    <script src="./offline.js?v=20261211-35" defer></script>
-    <script src="./app.js?v=20261211-35" defer></script>
-    <script src="./tilawa-learning.js?v=20261211-35" defer></script>
+    <script src="./offline.js?v=20261211-36" defer></script>
+    <script src="./app.js?v=20261211-36" defer></script>
+    <script src="./tilawa-learning.js?v=20261211-36" defer></script>
   </body>
 </html>

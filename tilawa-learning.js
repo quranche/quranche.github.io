@@ -7,7 +7,7 @@
   const manifestUrl = new URL("install.json", base).href;
   const dataManifestUrl = new URL("offline-manifest.json?v=20261210-28", root).href;
   const el = id => document.getElementById(id);
-  const dialog = el("tilawaInstall"), status = el("tilawaInstallStatus"), bar = el("tilawaInstallProgress"), download = el("tilawaDownload"), back = el("tilawaBack"), mic = el("tilawaMic"), pronunciation = el("tilawaPronunciation");
+  const dialog = el("tilawaInstall"), status = el("tilawaInstallStatus"), bar = el("tilawaInstallProgress"), download = el("tilawaDownload"), back = el("tilawaBack"), mic = el("tilawaMic");
   let installed = false, entering = null, installing = false, cancelled = false, engine = null, sdk = null, warming = null, take = null, epoch = 0;
   let manifests = null;
   const say = s => status.textContent = s;
@@ -40,7 +40,7 @@
     if(f.git){const prefix=new TextEncoder().encode("blob "+f.bytes+"\0");payload=new Uint8Array(prefix.length+bytes.length);payload.set(prefix);payload.set(bytes,prefix.length);}
     if(hex(await crypto.subtle.digest(f.git?"SHA-1":"SHA-256",payload))!==f.hash)throw Error("Контрольная сумма файла не совпадает");
   }
-  function refresh(){mic.disabled=!installed||!engine||!learning.words.length||!!take?.stopping;mic.textContent=take?"Остановить чтение":"Начать чтение";mic.setAttribute("aria-pressed",String(!!take));pronunciation.disabled=!!take;lesson.Reset.disabled=!!take;lesson.Menu.disabled=!!take;}
+  function refresh(){mic.disabled=!installed||!engine||!learning.words.length||!!take?.stopping;mic.querySelector("span").textContent=take?"Стоп":"Читать";mic.setAttribute("aria-label",take?"Остановить чтение":"Начать чтение");mic.setAttribute("aria-pressed",String(!!take));lesson.Reset.disabled=!!take;lesson.Menu.disabled=!!take;}
   async function warm(){
     if(engine)return;
     if(warming)return warming;
@@ -133,11 +133,14 @@
           learning.errors.add(k);learning.history.add(k);
           try{navigator.vibrate?.(45);}catch{}
           storeLearningHistory();
+          const kind=e.errorClass||"";
+          lesson.Status.textContent=kind==="wrong_word"?"Неправильное слово · повторите":kind==="added_word"?"Лишнее слово · повторите":kind==="omitted_word"||kind==="skipped_passage"?"Пропуск · повторите":kind==="short_vowel"?"Огласовка · повторите":kind.startsWith("consonant_")?"Произношение буквы · повторите":"Произношение · повторите";
         }
       } else if(e.state==="resolved"||e.state==="uncertain"){
         const other=[...t.issues.values()].some(x=>x.key===k&&(x.state==="suspected"||x.state==="confirmed"));
         if(!other){
           learning.due.delete(k);
+          if(e.state==="uncertain"&&!learning.errors.has(k)) lesson.Status.textContent="Не удалось уверенно проверить слово · повторите";
           // A resolved issue is withdrawn by the engine. Uncertain audio isn't proof of a correct word.
           if(e.state==="resolved"&&!learning.errors.has(k)){
             learning.pending.delete(k);t.blocked.delete(k);t.errorTime.delete(k);
@@ -165,6 +168,7 @@
       if(learning.pending.has(k)&&e.timeMs>(t.errorTime.get(k)??-1)){
         const activeIssue=[...t.issues.values()].some(x=>x.key===k&&x.state==="suspected");
         if(!activeIssue){
+          lesson.Status.textContent="Слушаю чтение · офлайн";
           learning.pending.delete(k);learning.due.delete(k);t.blocked.delete(k);t.errorTime.delete(k);
           if(!learning.errors.has(k)){learning.history.delete(k);learning.prior.delete(k);storeLearningHistory();}
         }
@@ -209,7 +213,7 @@
       let from=start;while(from>0&&learning.words[from-1].key.startsWith(surah+":"+ayah+":"))from--;
       let end=start;while(end+1<learning.words.length&&learning.words[end+1].key.startsWith(surah+":"))end++;
       const toAyah=Number(learning.words[end].key.split(":")[1]);
-      session=engine.startMemorization({surah,fromAyah:ayah,toAyah},{confirm:{after:"delay",ms:900},minConfidence:0.6,pronunciation:pronunciation.checked});
+      session=engine.startMemorization({surah,fromAyah:ayah,toAyah},{confirm:{after:"delay",ms:900},minConfidence:0.6,pronunciation:true});
       t={prepared,session,generation:learning.generation,index:new Map(learning.words.slice(from,end+1).map((w,i)=>[w.key,from+i])),blocked:new Set(learning.pending),correct:new Set(),issues:new Map(),errorTime:new Map(),countedMistakes:new Set(),microphone:null,failed:false};
       learning.revealed=false;learning.words.forEach(w=>{w.hint=false;});learning.reading=learning.words[start].key;
       take=t;t.unsubscribe=session.subscribe(e=>onEvent(t,e));refreshLearning();refresh();
