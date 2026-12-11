@@ -1,0 +1,53 @@
+name: Tilawa compatibility audit
+on:
+  push:
+    branches: [qa/tilawa-compatibility]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install pinned SDK and runtime
+        run: npm install --no-save --ignore-scripts @tilawa/core@2.4.0 onnxruntime-web@1.30.0 esbuild@0.28.2
+      - name: Build browser SDK
+        run: |
+          mkdir -p .tilawa-audit
+          printf '%s\n' 'export { createTilawa, prepareMicrophone } from "@tilawa/core/web";' > .tilawa-audit/entry.mjs
+          npx --no-install esbuild .tilawa-audit/entry.mjs --bundle --platform=browser --format=esm --target=es2022 --outfile=.tilawa-audit/tilawa.mjs
+          ls -lh .tilawa-audit/tilawa.mjs
+      - name: Verify ONNX and WASM asset sizes and digests
+        run: |
+          node --input-type=module <<'JS'
+          import {createHash} from 'node:crypto';
+          import assert from 'node:assert/strict';
+          const base='https://tilawa.dev/v3/';
+          const response=await fetch(base+'manifest.json');assert(response.ok);
+          const manifest=await response.json();
+          const selected=manifest.files.filter(f=>f.path==='reference/ref-v3.json'||f.path.includes('tilawa-v3-lite-c16-l256-int8/1/model.onnx')||f.path.startsWith('runtime/ort/1.30.0/'));
+          assert(selected.some(f=>f.path.endsWith('.onnx')));
+          assert(selected.some(f=>f.path.endsWith('.wasm')));
+          assert(selected.some(f=>f.path.endsWith('ref-v3.json')));
+          for(const f of selected){
+            const r=await fetch(base+f.path);assert(r.ok,f.path);
+            const bytes=Buffer.from(await r.arrayBuffer());
+            assert.equal(bytes.length,f.bytes,f.path);
+            assert.equal(createHash('sha256').update(bytes).digest('hex'),f.sha256,f.path);
+            console.log(f.path,bytes.length,'SHA256 OK');
+          }
+          JS
+      - name: Compare all Quran page words with reference
+        if: always()
+        run: node scripts/audit-tilawa-mapping.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: tilawa-mapping-report
+          path: tilawa-mapping-report.json
+          if-no-files-found: warn
