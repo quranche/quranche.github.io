@@ -1,0 +1,30 @@
+{
+  "version": "lite-2.4.0-v1",
+  "files": [
+    {
+      "path": "v3/models/tilawa-v3-lite-c16-l256-int8/1/model.onnx",
+      "bytes": 24869045,
+      "sha256": "532f6195f75e4801ce4f99797de891debc5dc6bde27d9cfc4d9a8ab87409533a"
+    },
+    {
+      "path": "v3/reference/ref-v3.json",
+      "bytes": 8517268,
+      "sha256": "9e9cdfa8e6cf394306b0980d9a0db33040aa187fbb1ad2c797271eaf555ed077"
+    },
+    {
+      "path": "v3/runtime/ort/1.30.0/ort-wasm-simd-threaded.jsep.mjs",
+      "bytes": 46851,
+      "sha256": "709853412fd1ffc34247af1e73569227b5b79629c5ca3f59cc39cf7e500e4947"
+    },
+    {
+      "path": "v3/runtime/ort/1.30.0/ort-wasm-simd-threaded.jsep.wasm",
+      "bytes": 28312028,
+      "sha256": "3ad23231b5bd6d9dda55a7f84606315e0bf35b6750c28ee993c987c54cacab0f"
+    },
+    {
+      "path": "sdk.mjs",
+      "bytes": 1139130,
+      "sha256": "67438bb40ff9ec909d7c01623d7ed6e65ec4848e5195aa43f0f81a2877bd8d73"
+    }
+  ]
+}
