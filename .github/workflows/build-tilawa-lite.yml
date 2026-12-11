@@ -18,6 +18,11 @@ jobs:
       - run: npm install --no-save --ignore-scripts @tilawa/core@2.4.0 onnxruntime-web@1.30.0 esbuild@0.28.2
       - run: node --check app.js && node --check tilawa-learning.js && node --check sw.js
       - run: node scripts/build-tilawa-lite.mjs
+      - name: Browser smoke test
+        run: |
+          npm install --no-save --ignore-scripts @tilawa/core@2.4.0 onnxruntime-web@1.30.0 esbuild@0.28.2 playwright@1.58.2
+          npx --no-install playwright install chromium
+          node scripts/test-tilawa-browser.mjs
       - name: Confirm Quran assets unchanged
         run: |
           test "$(git rev-parse HEAD:data)" = a19405b1b738446f8ca8b88670c595b2170ec1c1

@@ -40,7 +40,7 @@
     if(f.git){const prefix=new TextEncoder().encode("blob "+f.bytes+"\0");payload=new Uint8Array(prefix.length+bytes.length);payload.set(prefix);payload.set(bytes,prefix.length);}
     if(hex(await crypto.subtle.digest(f.git?"SHA-1":"SHA-256",payload))!==f.hash)throw Error("Контрольная сумма файла не совпадает");
   }
-  function refresh(){mic.disabled=!installed||!engine||!learning.words.length||!!take?.stopping;mic.textContent=take?"Остановить чтение":"Начать чтение";mic.setAttribute("aria-pressed",String(!!take));pronunciation.disabled=!!take;}
+  function refresh(){mic.disabled=!installed||!engine||!learning.words.length||!!take?.stopping;mic.textContent=take?"Остановить чтение":"Начать чтение";mic.setAttribute("aria-pressed",String(!!take));pronunciation.disabled=!!take;lesson.Reset.disabled=!!take;lesson.Menu.disabled=!!take;}
   async function warm(){
     if(engine)return;
     if(warming)return warming;
@@ -48,7 +48,7 @@
       lesson.Status.textContent="Подготовка Tilawa Lite…";
       sdk=await import(new URL("sdk.mjs",base).href);
       // The service worker serves the verified model files; avoid storing a second permanent copy.
-      const storage={async get(){return null;},async put(){},async remove(){},async delete(){}};
+      const storage={async get(){return null;},async put(){},async keys(){return [];},async delete(){}};
       engine=await sdk.createTilawa({tier:"lite",assetBase:new URL("v3/",base).href,providers:["wasm"],threads:1,telemetry:false,recordEvidence:false,storage});
       if(engine.model.tier!=="lite")throw Error("Неверная модель");
       lesson.Status.textContent="Нажмите «Начать чтение»";
@@ -56,7 +56,8 @@
     return warming;
   }
   async function enter(){
-    if(entering||installing)return entering;
+    if(entering)return entering;
+    if(installing){document.body.classList.add("tilawa-not-installed");if(!dialog.open)dialog.showModal();return;}
     const token=++epoch;
     document.body.classList.add("tilawa-not-installed");
     installed=false;refresh();
@@ -92,11 +93,15 @@
       const total=inv.all.reduce((n,f)=>n+f.bytes,0);let done=total-inv.missing.reduce((n,f)=>n+f.bytes,0);
       bar.max=total;bar.value=done;
       // Model is large: download sequentially. Quran page data is also verified.
-      for(const f of inv.missing){
+      async function save(f){
         if(cancelled)throw Error("Установка остановлена");
         const r=await fetch(f.url,{cache:"no-cache",credentials:"same-origin"});await verify(r,f);await f.cache.put(f.url,r);
         done+=f.bytes;bar.value=done;say("Установка: "+Math.floor(done/total*100)+"%");
       }
+      for(const f of inv.missing.filter(f=>!f.git))await save(f);
+      const pages=inv.missing.filter(f=>f.git);let next=0,failure=null;
+      await Promise.all(Array.from({length:6},async()=>{while(!failure&&next<pages.length){try{await save(pages[next++]);}catch(e){failure=e;}}}));
+      if(failure)throw failure;
       await inv.mc.put(manifestUrl,inv.m.r);await inv.mc.put(dataManifestUrl,inv.d.r);
       if((await inventory(false)).missing.length)throw Error("Не все файлы сохранены");
       if(!cancelled&&state.activeView==="learning")await ready();
@@ -151,6 +156,7 @@
   mic.addEventListener("click",()=>{
     if(take){stop();return;}
     if(!engine||!installed||!learning.words.length)return;
+    if(learning.cursor>=learning.words.length){resetLearningPass();}
     let prepared,session,t;
     try{
       // Open the microphone synchronously inside the user gesture (Safari).
