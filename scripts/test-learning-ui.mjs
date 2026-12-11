@@ -17,6 +17,11 @@ const origin='http://127.0.0.1:'+server.address().port;
 const browser=await chromium.launch({headless:true,args:['--use-fake-device-for-media-stream','--use-fake-ui-for-media-stream']});
 try{
  const ctx=await browser.newContext({permissions:['microphone'],viewport:{width:390,height:844},isMobile:true,hasTouch:true,deviceScaleFactor:2});
+ await ctx.addInitScript(()=>{
+   const media=navigator.mediaDevices, get=media.getUserMedia.bind(media);
+   window.__micStreams=[];window.__micRequests=0;
+   media.getUserMedia=async(...args)=>{window.__micRequests++;const stream=await get(...args);window.__micStreams.push(stream);return stream;};
+ });
  const page=await ctx.newPage();const errors=[];const outside=[];
  page.on('pageerror',e=>{errors.push(e.message);console.log('PAGE ERROR',e.message);});
  page.on('console',m=>{if(m.type()==='error')console.log('CONSOLE',m.text());});
@@ -68,6 +73,30 @@ try{
  await page.waitForFunction(()=>document.querySelector('#learningPage .mushaf-page')?.dataset.pageNumber==='3');
  assert.equal(await page.evaluate(()=>document.body.classList.contains('learning-chrome-hidden')),true);
  console.log('PASS: shared drawer 114 surahs, last surah selection, fixed page, exact source strings, no control overlap, tap and swipe');
+ await page.evaluate(()=>document.fonts.ready);
+ const layout=await page.locator('#learningPage .mushaf-page-text').evaluate(el=>{
+  const r=document.createRange();r.selectNodeContents(el);return {font:parseFloat(getComputedStyle(el).fontSize),height:el.clientHeight,content:r.getBoundingClientRect().height};
+ });
+ assert(layout.font>=20,'Font too small on page 3: '+JSON.stringify(layout));
+ assert(layout.content/layout.height>=0.68,'Text uses too little page height: '+JSON.stringify(layout));
+ assert(layout.content<=layout.height+4,'Text overflows: '+JSON.stringify(layout));
+ console.log('Page 3 font and content height:',layout);
+ await page.waitForTimeout(450);
+ await page.locator('#learningPage').click({position:{x:195,y:350}});
+ await page.locator('#tilawaMic').click();
+ await page.waitForFunction(()=>document.getElementById('learningStatus').textContent.includes('Слушаю'),null,{timeout:30000});
+ const before=await page.evaluate(()=>({requests:window.__micRequests,live:window.__micStreams[0]?.getAudioTracks()[0]?.readyState}));
+ assert.deepEqual(before,{requests:1,live:'live'});
+ await page.locator('#learningPage').click({position:{x:195,y:350}});
+ await page.locator('#learningNext').click();
+ await page.waitForFunction(()=>document.querySelector('#learningPage .mushaf-page')?.dataset.pageNumber==='4');
+ await page.waitForFunction(()=>document.getElementById('learningStatus').textContent.includes('Слушаю'));
+ assert.deepEqual(await page.evaluate(()=>({requests:window.__micRequests,live:window.__micStreams[0]?.getAudioTracks()[0]?.readyState})),before,'Microphone must not reopen or stop on page turn');
+ await page.locator('#learningPage').click({position:{x:195,y:350}});
+ await page.locator('#tilawaMic').click();
+ await page.waitForFunction(()=>window.__micStreams[0].getAudioTracks()[0].readyState==='ended');
+ await page.waitForFunction(()=>document.getElementById('tilawaMic').getAttribute('aria-pressed')==='false');
+ console.log('PASS: original microphone track remains live across page switch; explicit Stop releases it');
  assert.deepEqual(outside,[],'Unexpected external requests');
  assert.deepEqual(errors,[],'Uncaught browser errors');
  console.log('PASS: no external HTTP requests or uncaught browser errors');
