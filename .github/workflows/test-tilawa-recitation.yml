@@ -1,0 +1,25 @@
+name: Offline Tilawa real recitation test
+on:
+  push:
+    branches: [feature/tilawa-lite]
+    paths: ['scripts/test-tilawa-recitation.mjs','.github/workflows/test-tilawa-recitation.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  recitation:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-save --ignore-scripts playwright@1.58.2
+      - run: npx --no-install playwright install --with-deps chromium
+      - name: Fetch and verify upstream recitation test fixture
+        run: |
+          curl --fail --location --silent --show-error https://raw.githubusercontent.com/yazinsai/tilawa/19bda188ddc7f0e4c54825e969855a7005e1f463/web/frontend/e2e/fixtures/multi_036_001_005.wav -o /tmp/tilawa-recitation.wav
+          test "$(git hash-object /tmp/tilawa-recitation.wav)" = 64e3594ceb10f37ec082fbca07468d6f9bef485d
+      - name: Run real recitation in offline browser
+        run: node scripts/test-tilawa-recitation.mjs /tmp/tilawa-recitation.wav
