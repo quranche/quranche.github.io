@@ -1478,7 +1478,7 @@ body.arabic-reading-mode:not(.library-mode) .sidebar {
   }
 }
 
-/* Three equally sized, centered navigation items with the established gold accent. */
+/* Four equally sized, centered navigation items with the established gold accent. */
 .bottom-nav {
   width: min(520px, calc(100% - 24px));
   left: 50%;
@@ -1490,7 +1490,7 @@ body.arabic-reading-mode:not(.library-mode) .sidebar {
   width: 100%;
   min-width: 0;
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 3px;
   padding: 5px;
   border-color: rgba(217,182,111,.48);
@@ -2233,3 +2233,22 @@ html[data-theme="light"] .mushaf-page .mushaf-surah-opening > p:first-child::aft
   left: auto;
   transform: scaleX(-1);
 }
+
+/* Independent learning view; no changes to Quran reader text or layout. */
+.bottom-nav-item { flex-direction: column; gap: 4px; padding: 6px 2px; font-size: clamp(10px, 2.8vw, 13px); }
+.learning-view { width: min(760px, calc(100% - 28px)); margin: 0 auto; padding: 32px 0 100px; min-width: 0; }
+.learning-view [hidden] { display: none !important; }
+.learning-view .notes-header { margin-bottom: 24px; }
+.learning-view .notes-header h2 { font-size: clamp(27px, 6vw, 40px); letter-spacing: 0; }
+.learning-controls { display: grid; gap: 12px; }
+.learning-description, #learningStatus { color: var(--muted); font-size: 14px; line-height: 1.5; margin: 0; }
+.learning-view select, .learning-actions button { min-height: 44px; padding: 10px 12px; border: 1px solid var(--reader-gold, #d9b66f); border-radius: 12px; background: var(--surface); color: var(--ink); font: inherit; }
+.learning-view select { width: 100%; }
+.learning-card { margin-top: 20px; padding: 18px; border: 1px solid var(--line); border-radius: 18px; background: var(--surface); }
+.learning-placeholder { text-align: center; padding: 36px 0; color: var(--muted); }
+.learning-ayah { margin: 20px 0; text-align: center; overflow-wrap: normal; }
+.learning-actions { display: grid; gap: 8px; }
+.learning-actions button:first-child { color: var(--reader-gold-text, #e8c986); }
+.learning-actions button:disabled { opacity: .45; cursor: default; }
+body.learning-mode .topbar .menu-button { visibility: hidden; pointer-events: none; }
+body.learning-mode .topbar .font-control { display: none; }
