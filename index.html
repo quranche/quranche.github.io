@@ -4,7 +4,7 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <meta name="theme-color" content="#000000" />
-    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval' blob:; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'" />
     <script src="./theme-init.js?v=20261205-26"></script>
     <meta name="description" content="Арабский текст Корана и чеченский перевод Магомеда Магомедова из Quran.com." />
     <title>quranche</title>
@@ -16,7 +16,7 @@
     <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
     <link rel="preload" href="./fonts/UthmanicHafs1Ver18-display.woff2" as="font" type="font/woff2" crossorigin />
     <link rel="preload" href="./fonts/AmiriQuran-Regular.ttf" as="font" type="font/ttf" crossorigin />
-    <link rel="stylesheet" href="./styles.css?v=20261212-43" />
+    <link rel="stylesheet" href="./styles.css?v=20261212-44" />
   </head>
   <body>
     <div class="app-shell">
@@ -95,24 +95,6 @@
           </footer>
         </main>
 
-        <main class="learning-view view-panel" id="learningView" data-view="learning" hidden>
-          <div class="learning-toolbar">
-            <button type="button" id="learningMenu" aria-label="Выбрать суру" title="Сураташ">☰</button>
-            <strong lang="ce">|аморан раж</strong>
-            <button type="button" id="learningReset" aria-label="Начать страницу заново" title="Начать заново">↻</button>
-          </div>
-          <section id="learningPage" aria-label="Страница для заучивания"></section>
-          <div class="learning-panel" aria-label="Управление чтением">
-            <div class="learning-stats"><button id="learningErrors" type="button" aria-haspopup="dialog" aria-label="Открыть журнал ошибок">Ошибки: 0</button><span id="learningProgress">0 / 0</span></div>
-            <div class="learning-buttons">
-              <button id="learningReveal" type="button" aria-label="Показать или скрыть страницу" title="Показать или скрыть"><svg viewBox="0 0 24 24"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/><path d="m3 3 18 18"/></svg></button>
-              <button type="button" class="learning-mic" id="tilawaMic" disabled aria-pressed="false" aria-label="Начать чтение"><svg viewBox="0 0 24 24"><rect x="9" y="2" width="6" height="13" rx="3"/><path d="M5 10v2a7 7 0 0 0 14 0v-2M12 19v3m-4 0h8"/></svg><span>Читать</span></button>
-              <button id="learningHints" type="button" aria-pressed="true" title="Показывать прошлые ошибки" aria-label="Показывать прошлые ошибки"><svg viewBox="0 0 24 24"><path d="m15 3 6 6-10 10-6-6L15 3ZM5 13l-2 8 8-2"/></svg></button>
-            </div>
-            <p id="learningStatus" role="status" aria-live="polite">Подготовка обучения…</p>
-          </div>
-        </main>
-
         <main class="notes-view view-panel" id="notesView" data-view="notes" hidden>
           <header class="notes-header">
             <div>
@@ -154,29 +136,8 @@
           </span>
           <span>Билгалонаш</span>
         </button>
-        <button class="bottom-nav-item" type="button" data-view-target="learning">
-          <span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 5c-3-2-6-2-9-1v15c3-1 6-1 9 1 3-2 6-2 9-1V4c-3-1-6-1-9 1Zm0 0v15M6 9h3m6 0h3m-12 4h3m6 0h3"/></svg></span>
-          <span lang="ce">|аморан раж</span>
-        </button>
       </div>
     </nav>
-
-    <dialog id="learningJournal" class="learning-journal" aria-labelledby="learningJournalTitle">
-      <header class="learning-journal-head"><div><p class="eyebrow">|аморан раж</p><h2 id="learningJournalTitle">Ошибки чтения</h2></div><button id="learningJournalClose" class="dialog-close" type="button" aria-label="Закрыть">×</button></header>
-      <div class="learning-journal-filter"><button id="learningJournalPage" type="button" aria-pressed="true">Эта страница</button><button id="learningJournalAll" type="button" aria-pressed="false">Все страницы</button></div>
-      <div id="learningJournalList" class="learning-journal-list"></div>
-    </dialog>
-    <dialog id="tilawaInstall" class="update-dialog" aria-labelledby="tilawaTitle">
-      <div class="update-dialog-content">
-        <header class="update-dialog-head"><div><p class="eyebrow">|аморан раж</p><h2 id="tilawaTitle">Установить офлайн-режим</h2></div></header>
-        <p>Tilawa Lite · около 63 МБ для модели и движка, дополнительно страницы Корана. Голос обрабатывается только на устройстве.</p>
-        <p id="tilawaInstallStatus" role="status" aria-live="polite">Проверка файлов…</p>
-        <progress id="tilawaInstallProgress" max="1" value="0" style="width:100%" hidden></progress>
-        <button id="tilawaDownload" class="update-app-button" type="button" disabled>Установить</button>
-        <button id="tilawaBack" class="update-app-button" type="button" style="background:transparent;color:var(--ink);border:1px solid var(--line)">Вернуться к Корану</button>
-        <p style="font-size:12px;color:var(--muted)">Держите приложение открытым при установке. Tilawa (tilawa.dev), модель CC BY 4.0, SDK MIT.</p>
-      </div>
-    </dialog>
 
     <template id="verseTemplate">
       <article class="verse-card">
@@ -280,8 +241,7 @@
         <p style="font-size:12px;color:var(--muted)">Держите приложение открытым во время загрузки. Удаление загрузки не затрагивает заметки и закладки.</p>
       </div>
     </dialog>
-    <script src="./offline.js?v=20261212-43" defer></script>
-    <script src="./app.js?v=20261212-43" defer></script>
-    <script src="./tilawa-learning.js?v=20261212-43" defer></script>
+    <script src="./offline.js?v=20261212-44" defer></script>
+    <script src="./app.js?v=20261212-44" defer></script>
   </body>
 </html>
