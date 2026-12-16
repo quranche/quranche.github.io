@@ -2249,3 +2249,23 @@ html.quran-full-page .verses.native-mushaf-trackpad::-webkit-scrollbar { display
 .mushaf-gesture-track { width: calc(100% + 240px); position: relative; }
 .mushaf-gesture-content { position: sticky; left: 0; width: calc(100% - 240px); direction: rtl; }
 html.quran-full-page .native-mushaf-trackpad .mushaf-page-text { overscroll-behavior-x: auto; }
+
+/* Opt-in input diagnostic only: never affects regular readers or intercepts gestures. */
+.trackpad-diagnostic {
+  position: fixed;
+  z-index: 9999;
+  bottom: 8px;
+  left: 8px;
+  width: min(520px, calc(100vw - 16px));
+  margin: 0;
+  padding: 10px 12px;
+  background: rgba(15, 20, 26, .95);
+  border: 1px solid #5fbc9c;
+  border-radius: 6px;
+  color: #def6e8;
+  font: 11px/1.35 ui-monospace, Menlo, monospace;
+  white-space: pre-wrap;
+  direction: ltr;
+  text-align: left;
+  pointer-events: none;
+}

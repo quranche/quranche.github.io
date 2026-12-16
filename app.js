@@ -1,5 +1,5 @@
 const CHECHEN_TRANSLATION_ID = 106;
-const CURRENT_APP_VERSION = "2026.12.17.3";
+const CURRENT_APP_VERSION = "2026.12.17.4";
 const LAST_SEEN_VERSION_KEY = "quran-chechen-last-seen-version";
 const ACCEPTED_UPDATE_KEY = "quran-chechen-accepted-update-v2";
 const BASMALA = "بِسْمِ ٱللَّهِ ٱلرَّحْمَـٰنِ ٱلرَّحِيمِ";
@@ -244,6 +244,7 @@ async function reloadAppVersion(version) {
   url.hash = window.location.hash;
   url.searchParams.set("v", version);
   url.searchParams.set("refresh", Date.now());
+  if (new URLSearchParams(window.location.search).get("trackpad-debug") === "1") url.searchParams.set("trackpad-debug", "1");
   window.location.replace(url.href);
 }
 
@@ -1851,4 +1852,95 @@ backupButton.addEventListener("click", () => {
 });
 elements.notesView.querySelector("header").after(backupButton);
 
+// Temporary opt-in diagnostic view, activated only through ?trackpad-debug=1.
+// It records technical input events on this device only; no telemetry or network requests.
+function installTrackpadDiagnostic() {
+  if (new URLSearchParams(window.location.search).get("trackpad-debug") !== "1") return;
+  const panel = document.createElement("pre");
+  panel.className = "trackpad-diagnostic";
+  panel.setAttribute("aria-hidden", "true");
+  document.body.append(panel);
+  const counters = {
+    hidden: { wheel: 0, mousewheel: 0, scroll: 0, touchmove: 0, gesturechange: 0, clicks: 0, horizontal: 0, prevented: 0, maxX: 0, maxY: 0 },
+    visible: { wheel: 0, mousewheel: 0, scroll: 0, touchmove: 0, gesturechange: 0, clicks: 0, horizontal: 0, prevented: 0, maxX: 0, maxY: 0 }
+  };
+  const last = [];
+  let paintPending = false;
+  let lastPage = state.activePage, lastChrome = false;
+  const num = n => Number.isFinite(n) ? Math.round(n * 10) / 10 : 0;
+  const remember = message => {
+    last.push(message);
+    if (last.length > 10) last.shift();
+  };
+  const render = () => {
+    paintPending = false;
+    const c = document.body.classList.contains("mushaf-chrome-visible");
+    const v = elements.verses;
+    const g = mushafWheelGesture;
+    const summarize = (label, a) => label + " wheel=" + a.wheel + " mousewheel=" + a.mousewheel +
+      " scroll=" + a.scroll + " touch=" + a.touchmove + " gesture=" + a.gesturechange + "\n" +
+      "  xMax=" + a.maxX + " yMax=" + a.maxY + " horiz=" + a.horizontal + " blocked=" + a.prevented + " clicks=" + a.clicks;
+    panel.textContent = [
+      "TEST TRACKPAD | " + CURRENT_APP_VERSION,
+      "Safari native=" + useNativeMushafTrack + " / active=" + nativeMushafActive(),
+      "page=" + state.activePage + " menu=" + (c ? "shown" : "hidden") +
+        " dialog=" + !!document.querySelector("dialog[open]") + " loading=" + state.pageTransitioning,
+      "mode=" + state.readingMode + " view=" + state.activeView + " focus=" + document.hasFocus(),
+      "scrollLeft=" + num(v.scrollLeft) + " center=" + nativeMushafCenter +
+        " range=" + (v.scrollWidth - v.clientWidth) + " lock=" + nativeMushafConsumed,
+      "axis=" + (g?.axis || "-") + " x=" + num(g?.x) + " y=" + num(g?.y) + " turned=" + !!g?.turned,
+      summarize("HIDDEN", counters.hidden),
+      summarize("VISIBLE", counters.visible),
+      "LAST:",
+      ...last
+    ].join("\n");
+  };
+  const queuePaint = () => {
+    if (!paintPending) {
+      paintPending = true;
+      requestAnimationFrame(render);
+    }
+  };
+  const read = e => {
+    const chrome = document.body.classList.contains("mushaf-chrome-visible");
+    const a = chrome ? counters.visible : counters.hidden;
+    const phase = chrome ? "V" : "H";
+    if (e.type === "click") {
+      a.clicks++;
+      remember(phase + " click " + (e.target?.tagName || "?"));
+    } else if (e.type === "wheel" || e.type === "mousewheel") {
+      const modern = e.type === "wheel";
+      const dx = modern ? e.deltaX : -(e.wheelDeltaX || 0);
+      const dy = modern ? e.deltaY : -(e.wheelDeltaY || e.wheelDelta || 0);
+      const prev = a[e.type]++;
+      a.maxX = Math.max(a.maxX, Math.abs(num(dx)));
+      a.maxY = Math.max(a.maxY, Math.abs(num(dy)));
+      if (Math.abs(dx) > Math.abs(dy)) a.horizontal++;
+      if (e.defaultPrevented) a.prevented++;
+      if (prev === 0 || prev % 12 === 0 || Math.abs(dx) >= 30) {
+        remember(phase + " " + e.type + " x:" + num(dx) + " y:" + num(dy) +
+          " " + (e.cancelable ? "cancelable" : "native") +
+          " " + (e.defaultPrevented ? "prevented" : "free"));
+      }
+    } else if (e.type in a) {
+      a[e.type]++;
+      if (a[e.type] === 1) remember(phase + " " + e.type + " " + (e.target?.tagName || "?"));
+    }
+    queuePaint();
+  };
+  for (const type of ["wheel","mousewheel","scroll","touchmove","gesturechange","click"]) {
+    window.addEventListener(type, read, { capture: true, passive: true });
+  }
+  setInterval(() => {
+    const chrome = document.body.classList.contains("mushaf-chrome-visible");
+    if (chrome !== lastChrome) remember("controls " + (chrome ? "shown" : "hidden"));
+    if (state.activePage !== lastPage) remember("PAGE " + lastPage + " -> " + state.activePage);
+    lastPage = state.activePage;
+    lastChrome = chrome;
+    queuePaint();
+  }, 250);
+  queuePaint();
+}
+
+installTrackpadDiagnostic();
 init();
