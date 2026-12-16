@@ -1,5 +1,5 @@
 const CHECHEN_TRANSLATION_ID = 106;
-const CURRENT_APP_VERSION = "2026.12.12.44";
+const CURRENT_APP_VERSION = "2026.12.17.1";
 const LAST_SEEN_VERSION_KEY = "quran-chechen-last-seen-version";
 const ACCEPTED_UPDATE_KEY = "quran-chechen-accepted-update-v2";
 const BASMALA = "بِسْمِ ٱللَّهِ ٱلرَّحْمَـٰنِ ٱلرَّحِيمِ";
@@ -1540,6 +1540,43 @@ function suppressMushafTap() {
   window.clearTimeout(pageTapTimer);
   pageTapTimer = window.setTimeout(() => { state.suppressPageTap = false; }, 280);
 }
+
+// Trackpads emit wheel events rather than touch events. Lock each gesture to one axis
+// and wait for the wheel stream (including momentum) to go quiet before allowing another turn.
+let mushafWheelGesture = null;
+elements.verses.addEventListener("wheel", (event) => {
+  if (!isMushafReader() || document.body.classList.contains("menu-open") ||
+      document.querySelector("dialog[open]") || event.ctrlKey || event.metaKey) {
+    mushafWheelGesture = null;
+    return;
+  }
+  const scale = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? Math.max(1, elements.verses.clientWidth) : 1;
+  const dx = event.deltaX * scale;
+  const dy = event.deltaY * scale;
+  if (!dx && !dy) return;
+  const now = performance.now();
+  if (!mushafWheelGesture || now - mushafWheelGesture.last > 250) {
+    mushafWheelGesture = { x: 0, y: 0, axis: null, turned: false, last: now };
+  }
+  const gesture = mushafWheelGesture;
+  gesture.last = now;
+  gesture.x += dx;
+  gesture.y += dy;
+  if (!gesture.axis && Math.max(Math.abs(gesture.x), Math.abs(gesture.y)) >= 12) {
+    gesture.axis = Math.abs(gesture.x) > Math.abs(gesture.y) * 1.2 ? "x" : "y";
+  }
+  if (gesture.axis === "y") return;
+  // Suppress native history swipes, but preserve ordinary vertical scrolling.
+  if ((gesture.axis === "x" || Math.abs(dx) > Math.abs(dy) * 1.2) && event.cancelable) {
+    event.preventDefault();
+  }
+  if (gesture.axis !== "x" || gesture.turned || Math.abs(gesture.x) < 52) return;
+  gesture.turned = true;
+  if (state.pageTransitioning) return;
+  // Wheel deltas have the opposite sign of finger travel with natural scrolling.
+  // Match the existing right-to-left touch navigation.
+  turnPage(gesture.x < 0 ? 1 : -1);
+}, { passive: false });
 
 elements.verses.addEventListener("touchstart", (event) => {
   window.clearTimeout(verseHoldTimer);
