@@ -2233,3 +2233,19 @@ html[data-theme="light"] .mushaf-page .mushaf-surah-opening > p:first-child::aft
   left: auto;
   transform: scaleX(-1);
 }
+
+/* Native horizontal gesture surface only in desktop Safari's full-page reader.
+   Sticky content stays centered and retains the original RTL page layout. */
+html.quran-full-page body.arabic-reading-mode:not(.library-mode) .verses.native-mushaf-trackpad {
+  direction: ltr;
+  overflow-x: scroll;
+  overflow-y: hidden;
+  overscroll-behavior-x: none;
+  scrollbar-width: none;
+  scroll-behavior: auto;
+  outline: none;
+}
+html.quran-full-page .verses.native-mushaf-trackpad::-webkit-scrollbar { display: none; }
+.mushaf-gesture-track { width: calc(100% + 240px); position: relative; }
+.mushaf-gesture-content { position: sticky; left: 0; width: calc(100% - 240px); direction: rtl; }
+html.quran-full-page .native-mushaf-trackpad .mushaf-page-text { overscroll-behavior-x: auto; }

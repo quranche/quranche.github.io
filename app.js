@@ -1,5 +1,5 @@
 const CHECHEN_TRANSLATION_ID = 106;
-const CURRENT_APP_VERSION = "2026.12.17.2";
+const CURRENT_APP_VERSION = "2026.12.17.3";
 const LAST_SEEN_VERSION_KEY = "quran-chechen-last-seen-version";
 const ACCEPTED_UPDATE_KEY = "quran-chechen-accepted-update-v2";
 const BASMALA = "بِسْمِ ٱللَّهِ ٱلرَّحْمَـٰنِ ٱلرَّحِيمِ";
@@ -644,7 +644,7 @@ function renderArabicPage(verses, pageNumber, direction = 0) {
   footer.textContent = pageNumber;
   page.append(header, text, footer);
   clearMushafSelection();
-  elements.verses.replaceChildren(page);
+  mountMushafPage(page);
   elements.verses.setAttribute("aria-busy", "false");
   // Fit before the browser paints the newly inserted page.
   fitMushafText(text);
@@ -1541,12 +1541,91 @@ function suppressMushafTap() {
   pageTapTimer = window.setTimeout(() => { state.suppressPageTap = false; }, 280);
 }
 
-// Listen at the window in the capture phase: page margins, the body and hidden chrome
-// must not affect trackpad navigation. Keep momentum within a single page turn.
+// On desktop Safari, provide a real horizontal scroll range as well as wheel handling.
+// A sticky content wrapper retains the original full-page layout while the native
+// scroller receives two-finger gestures without a click or visible controls.
+const useNativeMushafTrack = /Macintosh/.test(navigator.userAgent) &&
+  /AppleWebKit/.test(navigator.userAgent) && /Safari/.test(navigator.userAgent) &&
+  !/Chrome|Chromium|CriOS|Edg|OPR|Firefox/.test(navigator.userAgent) &&
+  (navigator.maxTouchPoints || 0) < 2;
+let nativeMushafCenter = null;
+let nativeMushafConsumed = false;
+let nativeMushafTimer;
 let mushafWheelGesture = null;
+
+function nativeMushafActive() {
+  return useNativeMushafTrack && isMushafReader() &&
+    elements.verses.classList.contains("native-mushaf-trackpad") &&
+    !!elements.verses.querySelector(".mushaf-gesture-content");
+}
+
+function canTurnWithTrackpad() {
+  return isMushafReader() && !document.body.classList.contains("menu-open") &&
+    !document.querySelector("dialog[open]");
+}
+
+function centerNativeMushaf() {
+  if (!nativeMushafActive()) { nativeMushafCenter = null; return; }
+  const span = elements.verses.scrollWidth - elements.verses.clientWidth;
+  nativeMushafCenter = span > 8 ? span / 2 : null;
+  if (nativeMushafCenter !== null) elements.verses.scrollLeft = nativeMushafCenter;
+}
+
+function waitForNativeMushafIdle() {
+  clearTimeout(nativeMushafTimer);
+  nativeMushafTimer = setTimeout(() => {
+    // Programmatic recentering itself must never trigger a turn.
+    nativeMushafConsumed = false;
+    mushafWheelGesture = null;
+    centerNativeMushaf();
+  }, 250);
+}
+
+function mountMushafPage(page) {
+  if (!useNativeMushafTrack) {
+    elements.verses.replaceChildren(page);
+    return;
+  }
+  elements.verses.classList.add("native-mushaf-trackpad");
+  page.dir = "rtl";
+  let content = elements.verses.querySelector(".mushaf-gesture-content");
+  if (!content) {
+    const track = document.createElement("div");
+    track.className = "mushaf-gesture-track";
+    content = document.createElement("div");
+    content.className = "mushaf-gesture-content";
+    track.append(content);
+    elements.verses.replaceChildren(track);
+    nativeMushafConsumed = false;
+    nativeMushafCenter = null;
+  }
+  // Keep the native scrolling surface alive when a page changes.
+  content.replaceChildren(page);
+  if (!nativeMushafConsumed) centerNativeMushaf();
+  if (document.activeElement === document.body) {
+    elements.verses.tabIndex = -1;
+    elements.verses.focus({ preventScroll: true });
+  }
+}
+
+function handleNativeMushafScroll() {
+  if (!nativeMushafActive() || nativeMushafCenter === null) return;
+  const delta = elements.verses.scrollLeft - nativeMushafCenter;
+  if (Math.abs(delta) < 1) return;
+  waitForNativeMushafIdle();
+  if (!canTurnWithTrackpad() || nativeMushafConsumed || Math.abs(delta) < 32) return;
+  nativeMushafConsumed = true;
+  if (!state.pageTransitioning) turnPage(delta < 0 ? 1 : -1);
+}
+
+elements.verses.addEventListener("scroll", handleNativeMushafScroll, { passive: true });
+
+window.addEventListener("resize", () => {
+  if (nativeMushafActive() && !nativeMushafConsumed) centerNativeMushaf();
+});
+
 window.addEventListener("wheel", (event) => {
-  if (!isMushafReader() || document.body.classList.contains("menu-open") ||
-      document.querySelector("dialog[open]") || event.ctrlKey || event.metaKey) {
+  if (!canTurnWithTrackpad() || event.ctrlKey || event.metaKey) {
     mushafWheelGesture = null;
     return;
   }
@@ -1555,6 +1634,7 @@ window.addEventListener("wheel", (event) => {
   const dy = event.deltaY * scale;
   if (!dx && !dy) return;
   const now = performance.now();
+  const native = nativeMushafActive() && nativeMushafCenter !== null;
   if (!mushafWheelGesture || now - mushafWheelGesture.last > 250) {
     mushafWheelGesture = { x: 0, y: 0, axis: null, turned: false, last: now };
   }
@@ -1566,16 +1646,21 @@ window.addEventListener("wheel", (event) => {
     gesture.axis = Math.abs(gesture.x) > Math.abs(gesture.y) * 1.2 ? "x" : "y";
   }
   if (gesture.axis === "y") return;
-  // Suppress native history swipes, but preserve ordinary vertical scrolling.
-  if ((gesture.axis === "x" || Math.abs(dx) > Math.abs(dy) * 1.2) && event.cancelable) {
+  const horizontal = gesture.axis === "x" || Math.abs(dx) > Math.abs(dy) * 1.2;
+  if (native && horizontal) waitForNativeMushafIdle();
+  // Let desktop Safari's real scroller handle the first part of the swipe.
+  // Stop further default movement once a page turns; elsewhere preserve the original wheel path.
+  const insideNative = native && elements.verses.contains(event.target);
+  if (horizontal && (!insideNative || nativeMushafConsumed) && event.cancelable) {
     event.preventDefault();
   }
-  if (gesture.axis !== "x" || gesture.turned || Math.abs(gesture.x) < 36) return;
+  if (gesture.axis !== "x" || gesture.turned || (native && nativeMushafConsumed) || Math.abs(gesture.x) < 36) return;
   gesture.turned = true;
-  if (state.pageTransitioning) return;
-  // Wheel deltas have the opposite sign of finger travel with natural scrolling.
-  // Match the existing right-to-left touch navigation.
-  turnPage(gesture.x < 0 ? 1 : -1);
+  if (native) {
+    nativeMushafConsumed = true;
+    if (event.cancelable) event.preventDefault();
+  }
+  if (!state.pageTransitioning) turnPage(gesture.x < 0 ? 1 : -1);
 }, { capture: true, passive: false });
 
 elements.verses.addEventListener("touchstart", (event) => {
