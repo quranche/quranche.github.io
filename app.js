@@ -1,5 +1,5 @@
 const CHECHEN_TRANSLATION_ID = 106;
-const CURRENT_APP_VERSION = "2026.12.17.1";
+const CURRENT_APP_VERSION = "2026.12.17.2";
 const LAST_SEEN_VERSION_KEY = "quran-chechen-last-seen-version";
 const ACCEPTED_UPDATE_KEY = "quran-chechen-accepted-update-v2";
 const BASMALA = "بِسْمِ ٱللَّهِ ٱلرَّحْمَـٰنِ ٱلرَّحِيمِ";
@@ -1541,10 +1541,10 @@ function suppressMushafTap() {
   pageTapTimer = window.setTimeout(() => { state.suppressPageTap = false; }, 280);
 }
 
-// Trackpads emit wheel events rather than touch events. Lock each gesture to one axis
-// and wait for the wheel stream (including momentum) to go quiet before allowing another turn.
+// Listen at the window in the capture phase: page margins, the body and hidden chrome
+// must not affect trackpad navigation. Keep momentum within a single page turn.
 let mushafWheelGesture = null;
-elements.verses.addEventListener("wheel", (event) => {
+window.addEventListener("wheel", (event) => {
   if (!isMushafReader() || document.body.classList.contains("menu-open") ||
       document.querySelector("dialog[open]") || event.ctrlKey || event.metaKey) {
     mushafWheelGesture = null;
@@ -1570,13 +1570,13 @@ elements.verses.addEventListener("wheel", (event) => {
   if ((gesture.axis === "x" || Math.abs(dx) > Math.abs(dy) * 1.2) && event.cancelable) {
     event.preventDefault();
   }
-  if (gesture.axis !== "x" || gesture.turned || Math.abs(gesture.x) < 52) return;
+  if (gesture.axis !== "x" || gesture.turned || Math.abs(gesture.x) < 36) return;
   gesture.turned = true;
   if (state.pageTransitioning) return;
   // Wheel deltas have the opposite sign of finger travel with natural scrolling.
   // Match the existing right-to-left touch navigation.
   turnPage(gesture.x < 0 ? 1 : -1);
-}, { passive: false });
+}, { capture: true, passive: false });
 
 elements.verses.addEventListener("touchstart", (event) => {
   window.clearTimeout(verseHoldTimer);

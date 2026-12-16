@@ -15,9 +15,11 @@ function setup() {
     state, performance: { now: () => time },
     isMushafReader: () => reader,
     document: { body: { classList: { contains: () => menu } }, querySelector: () => modal },
-    elements: { verses: { clientWidth: 700, addEventListener(type, fn, options) {
-      assert.equal(type, 'wheel'); assert.equal(options.passive, false); wheel = fn;
-    } } },
+    elements: { verses: { clientWidth: 700 } },
+    window: { addEventListener(type, fn, options) {
+      assert.equal(type, 'wheel'); assert.equal(options.passive, false);
+      assert.equal(options.capture, true); wheel = fn;
+    } },
     turnPage: n => turns.push(n)
   });
   return { turns, state, idle: () => { time += 300; },
@@ -54,4 +56,12 @@ test('pinch, menus, modal dialogs, translation view and transitions cannot turn 
   g.state.pageTransitioning = false; g.send(100);
   assert.deepEqual(g.turns, []);
   g.idle(); g.send(-4, 0, {deltaMode: 1}); assert.deepEqual(g.turns, [1]);
+});
+
+test('direct swipes over body, page margins and hidden controls require no click or menu', () => {
+  const g = setup();
+  assert(g.send(-40, 0, {target: {id: 'body'}}));
+  assert.deepEqual(g.turns, [1]);
+  g.idle(); assert(g.send(40, 0, {target: {id: 'page-margin'}}));
+  assert.deepEqual(g.turns, [1,-1]);
 });
