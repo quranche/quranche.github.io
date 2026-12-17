@@ -1,5 +1,5 @@
 const CHECHEN_TRANSLATION_ID = 106;
-const CURRENT_APP_VERSION = "2026.12.17.4";
+const CURRENT_APP_VERSION = "2026.12.17.5";
 const LAST_SEEN_VERSION_KEY = "quran-chechen-last-seen-version";
 const ACCEPTED_UPDATE_KEY = "quran-chechen-accepted-update-v2";
 const BASMALA = "بِسْمِ ٱللَّهِ ٱلرَّحْمَـٰنِ ٱلرَّحِيمِ";
@@ -1773,10 +1773,20 @@ document.addEventListener("keydown", (event) => {
     if (elements.noteDialog.open) closeNoteDialog();
     if (elements.russianDialog.open) closeRussianTranslation();
   }
-  if (elements.noteDialog.open || elements.mushafTranslation.open || elements.russianDialog.open || elements.updateDialog.open || document.getElementById("offlineDialog")?.open || event.target.matches?.("input, textarea")) return;
-  if (state.readingMode === "arabic" && event.key === "ArrowRight") turnPage(1);
-  if (state.readingMode === "arabic" && event.key === "ArrowLeft") turnPage(-1);
 });
+
+// Capture reader arrows before the browser scrolls the focused native gesture surface.
+function handleMushafArrowKey(event) {
+  if (event.key !== "ArrowRight" && event.key !== "ArrowLeft") return;
+  if (!isMushafReader() || document.body.classList.contains("menu-open") ||
+      document.querySelector("dialog[open]") || event.defaultPrevented ||
+      event.ctrlKey || event.metaKey || event.altKey || event.shiftKey ||
+      event.target?.closest?.("input, textarea, select, [contenteditable]:not([contenteditable='false'])")) return;
+  // Never allow native scroll and the explicit page turn to handle the same key.
+  event.preventDefault();
+  turnPage(event.key === "ArrowRight" ? 1 : -1);
+}
+window.addEventListener("keydown", handleMushafArrowKey, { capture: true });
 window.addEventListener("resize", () => {
   if (state.activeFootnoteMarker) positionFootnote(state.activeFootnoteMarker);
   window.clearTimeout(resizeFitTimer);

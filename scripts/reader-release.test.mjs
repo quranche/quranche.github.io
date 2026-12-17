@@ -27,3 +27,26 @@ test('Cache migration deletes retired model and its shells only',async()=>{
  assert(claimed);assert.deepEqual(deleted,['quranche-tilawa-lite-2.4.0-v1','quranche-shell-2026.12.12.43']);
  assert.equal(store.size,4);
 });
+
+test('Reader arrows capture the key once without native scrolling, independent of hidden controls',()=>{
+ const source=readFileSync('app.js','utf8');
+ const start=source.indexOf('function handleMushafArrowKey(event)');
+ const end=source.indexOf('window.addEventListener("resize"',start);
+ assert(start>=0&&end>start);
+ let handle,reader=true,modal=false,menu=false;
+ const turns=[];
+ vm.runInNewContext(source.slice(start,end),{
+   isMushafReader:()=>reader,
+   document:{body:{classList:{contains:()=>menu}},querySelector:()=>modal},
+   turnPage:n=>turns.push(n),
+   window:{addEventListener:(type,fn,opts)=>{assert.equal(type,'keydown');assert.equal(opts.capture,true);handle=fn;}}
+ });
+ const key=(key,extra={})=>{let prevented=false;handle({key,preventDefault:()=>{prevented=true},...extra});return prevented};
+ assert(key('ArrowRight'));assert(key('ArrowLeft'));assert.deepEqual(turns,[1,-1]);
+ assert.equal(key('ArrowUp'),false);assert.equal(key('ArrowRight',{metaKey:true}),false);
+ assert.equal(key('ArrowLeft',{target:{closest:()=>true}}),false);
+ modal=true;assert.equal(key('ArrowRight'),false);modal=false;
+ menu=true;assert.equal(key('ArrowRight'),false);menu=false;
+ reader=false;assert.equal(key('ArrowLeft'),false);
+ assert.deepEqual(turns,[1,-1]);
+});

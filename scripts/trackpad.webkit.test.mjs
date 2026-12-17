@@ -44,6 +44,19 @@ try {
   assert(Math.abs(initial.width-initial.pageWidth)<2);
   assert(Math.abs(initial.left-initial.viewportLeft)<2);
 
+  // Arrow keys work immediately in the loaded full-page reader with no click.
+  await page.keyboard.press('ArrowRight');
+  await waitPage(21); await waitCentered();
+  await page.waitForTimeout(350);
+  await waitPage(21);
+  assert.equal((await snapshot()).visible,false);
+  await page.keyboard.press('ArrowLeft');
+  await waitPage(20); await waitCentered();
+  await page.waitForTimeout(350);
+  await waitPage(20);
+  assert.equal((await snapshot()).visible,false);
+  console.log('WebKit: both arrow keys turn exactly one page with controls hidden.');
+
   // Drive native scroll offsets in a real WebKit layout, without a click or menu.
   await page.evaluate(() => {const v=document.querySelector('#verses');v.scrollLeft-=48;});
   await waitPage(21); await waitCentered();
